@@ -347,8 +347,8 @@ const LESSON = {/* 剧本原样放在这里 */};
   s.onerror = () => urls[1] ? get(urls.slice(1)) : document.body.append("动画没取到，先看讲稿：" + LESSON.scenes.flatMap(s => s.beats.map(b => b.say || b)).join(""));
   document.head.append(s);
 })([
-  "https://cdn.jsdelivr.net/gh/pixelwu/live-explainer@v2.1.0/dist/live-explainer.js",
-  "https://fastly.jsdelivr.net/gh/pixelwu/live-explainer@v2.1.0/dist/live-explainer.js",
+  "https://cdn.jsdelivr.net/gh/pixelwu/live-explainer@v2.1.1/dist/live-explainer.js",
+  "https://fastly.jsdelivr.net/gh/pixelwu/live-explainer@v2.1.1/dist/live-explainer.js",
   "https://pixelwu.github.io/live-explainer/dist/live-explainer.js"
 ]);
 </script></body></html>

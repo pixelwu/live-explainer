@@ -26,7 +26,7 @@ uv run scripts/le.py sheet 课.lesson.json          # 每句一格的总览图�
 
 **自己的运行时，没有 Python。** 引擎、剧本、配音包，三段文字拼起来就是成品，照抄 [`scripts/pack.rs`](scripts/pack.rs)。
 
-**只有聊天窗口。** 把 [`SKILL.md`](SKILL.md) 贴给它，它会输出一个小 HTML，引擎从 CDN 取，认的是 `v2.1.0` 这个标签。取不到引擎，就把剧本贴进 [play.html](https://pixelwu.github.io/live-explainer/play.html)。
+**只有聊天窗口。** 把 [`SKILL.md`](SKILL.md) 贴给它，它会输出一个小 HTML，引擎从 CDN 取，认的是 `v2.1.1` 这个标签。取不到引擎，就把剧本贴进 [play.html](https://pixelwu.github.io/live-explainer/play.html)。
 
 播放时：点图上任意一样东西，通到它的和它通向的会亮起来，再点“拿掉它”，看谁跟着断。空格播放暂停，← → 换句，O 看总览，F 全屏，C 把讲到这里的内容复制下来，贴给 AI 接着问。让你动手的地方，你点着它就等着，停手六秒才往下讲。
 

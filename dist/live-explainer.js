@@ -6416,18 +6416,39 @@
 .le-go{display:inline-flex;align-items:center;gap:14px;font-size:clamp(17px,1.7vw,22px)!important;font-weight:750!important}
 .le-go i{width:66px;height:66px;border-radius:50%;background:${th.key};border:3px solid ${th.ink};box-shadow:3px 5px 0 ${th.shade};display:grid;place-items:center;transition:transform .15s}
 .le-go:hover i{transform:scale(1.07)}.le-go i:after{content:"";border-left:20px solid ${th.ink};border-top:12px solid transparent;border-bottom:12px solid transparent;margin-left:5px}
-.le-over{position:absolute;inset:0;overflow:auto;background:${th.bg0};padding:clamp(16px,3.2vw,48px)}
-.le-over h2{font-size:clamp(20px,2.4vw,32px);font-weight:850;margin-bottom:.7em;display:flex;justify-content:space-between;gap:16px;align-items:baseline}
-.le-over h2 button{font-size:16px;font-weight:700;padding:6px 12px;border-radius:9px;border:2px solid ${th.ink};white-space:nowrap}
+.le-over{position:absolute;inset:0;overflow:auto;background:${th.bg0};padding:clamp(14px,2.4vw,30px) clamp(16px,3.2vw,44px)}
+.le-ov-in{max-width:1380px;margin:0 auto}
+.le-over h2{font-size:clamp(19px,2.2vw,30px);font-weight:850;margin-bottom:clamp(10px,1.5vh,18px);display:flex;justify-content:space-between;gap:16px;align-items:baseline}
+.le-over h2 button{font-size:15px;font-weight:700;padding:6px 13px;border-radius:9px;border:2px solid ${th.ink};white-space:nowrap}
+.le-over h2 button:hover{background:${th.ink}10}
+.le-ov-stage{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:clamp(8px,1.2vw,18px)}
+.le-ov-stage.one{grid-template-columns:minmax(0,1fr)}
+.le .le-ov-nav{width:clamp(38px,3.5vw,48px);height:clamp(38px,3.5vw,48px);border-radius:50%;border:2px solid ${th.ink};background:${th.card};font-size:clamp(22px,2.2vw,28px);font-weight:700;line-height:1;display:grid;place-items:center;box-shadow:2px 3px 0 ${th.shade};transition:transform .12s,background .12s,opacity .15s}
+.le .le-ov-nav:hover:not(:disabled){background:${th.soft.key};transform:translateY(-1px)}
+.le .le-ov-nav:disabled{opacity:.25;cursor:default;box-shadow:none}
+.le-ov-view{position:relative;width:100%;height:clamp(250px,51vh,540px);border:2.5px solid ${th.ink};border-radius:14px;background:${th.bg1};overflow:hidden;box-shadow:3px 5px 0 ${th.shade};touch-action:pan-y}
+.le-ov-view canvas{width:100%;height:100%;display:block}
+.le-ov-tabs{display:flex;align-items:center;gap:8px;overflow-x:auto;padding:12px 2px 4px;scrollbar-width:thin}
+.le .le-ov-tab{flex:none;padding:5px 13px;border-radius:999px;border:1.8px solid ${th.ink}2e;background:${th.card};font-size:14px;font-weight:650;color:${th.word.mute};white-space:nowrap;transition:background .12s,border-color .12s,color .12s}
+.le .le-ov-tab:hover{border-color:${th.ink}80;color:${th.ink}}
+.le .le-ov-tab.on{border-color:${th.ink};background:${th.soft.key};color:${th.ink}}
+.le-ov-tab b{font-weight:800;margin-right:5px}
+.le-ov-meta{display:flex;align-items:baseline;justify-content:space-between;gap:12px 18px;flex-wrap:wrap;padding:6px 2px 0}
+.le-ov-cap{flex:1;min-width:220px;line-height:1.5}
+.le-ov-cap strong{font-size:16px;margin-right:10px}
+.le-ov-cap span{font-size:14.5px;color:${th.word.mute}}
+.le .le-ov-play{flex:none;font-size:14px;font-weight:700;padding:5px 13px;border-radius:9px;border:2px solid ${th.ink};background:${th.card};white-space:nowrap;transition:background .12s}
+.le .le-ov-play:hover{background:${th.soft.key}}
 .le-gr{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(min(270px,46%),1fr));gap:clamp(10px,1.4vw,20px)}
 .le-cd{text-align:left;padding:0!important}.le-cd canvas{width:100%;display:block;border:2.5px solid ${th.ink};border-radius:12px}
 .le-cd:hover canvas{border-color:${th.key}}.le-cd strong{display:block;margin-top:8px;font-size:16px}.le-cd span{font-size:14px;color:${th.word.mute}}
-.le-keep{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:18px clamp(20px,3vw,44px);margin-top:28px;padding-top:22px;border-top:2.5px solid ${th.ink}}
-.le-keep h3{font-size:15px;color:${th.word.key};margin-bottom:7px}.le-keep p{font-size:17px;line-height:1.62;margin-bottom:5px}
+.le-keep{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:16px clamp(20px,3vw,44px);margin-top:clamp(16px,2.2vh,24px);padding-top:clamp(14px,2vh,20px);border-top:2.5px solid ${th.ink}}
+.le-keep h3{font-size:15px;color:${th.word.key};margin-bottom:7px}.le-keep p{font-size:16.5px;line-height:1.6;margin-bottom:5px}
 .le-toast{position:absolute;left:50%;top:26px;transform:translateX(-50%);padding:10px 18px;border-radius:12px;background:${th.ink};color:${th.bg0};font-size:15px;font-weight:650;max-width:86vw;text-align:center}
 .le [hidden]{display:none!important}
 @media (max-width:1100px){.le-ask{gap:8px 10px;padding:0 10px}.le-ask button{padding:.3em .85em .34em}}
-@media (max-width:640px){.le-sub{left:4%;right:4%;min-height:2.9em}.le-row .hide-s{display:none}}
+@media (max-aspect-ratio:1/1){.le-ov-view{height:clamp(280px,46vh,520px)}}
+@media (max-width:640px){.le-sub{left:4%;right:4%;min-height:2.9em}.le-row .hide-s{display:none}.le-ov-stage{gap:6px}.le .le-ov-nav{width:32px;height:32px;font-size:20px}}
 @media (prefers-reduced-motion:reduce){.le *{transition:none!important}}`;
 
   /* 这个词说的是画面里哪样东西，就用那样东西的颜色；墨色的东西不上色，免得满屏都是重点 */
@@ -6573,6 +6594,7 @@
       room = safe;
       stage.size(w, h, Math.min(2, devicePixelRatio || 1), safe);
       draw();
+      if (!over.hidden) drawOver();
     };
     const raise = () => {
       if (still != null) {
@@ -6869,6 +6891,7 @@
       lastSub = "";
       G.__LE__ = api();
       stage.w ? resize() : draw();
+      if (!over.hidden) overview(true, ovIdx);
     }
 
     function loop() {
@@ -6919,31 +6942,101 @@
       const b = s.beats.find(b => b.src.key) || s.beats[s.beats.length - 1];
       return b ? LE.rest(film, b) : s.t1;
     };
-    function overview(open) {
+    let ovIdx = 0,
+      ovRef = null;
+    function drawOver() {
+      if (!ovRef || over.hidden) return;
+      const s = film.scenes[ovIdx];
+      if (!s) return;
+      const { view, cv: k, prev, next, tabs, cap, playBtn } = ovRef,
+        n = film.scenes.length,
+        w = Math.max(240, Math.round(view.clientWidth || 960)),
+        h = Math.max(180, Math.round(view.clientHeight || 480));
+      thumb(k, w, h, keyT(s));
+      prev.disabled = ovIdx <= 0;
+      next.disabled = ovIdx >= n - 1;
+      tabs.forEach((b, i) => {
+        const cur = i === ovIdx;
+        b.classList.toggle("on", cur);
+        b.setAttribute("aria-selected", cur ? "true" : "false");
+      });
+      if (tabs[ovIdx]) tabs[ovIdx].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+      cap.innerHTML = `<strong>${ovIdx + 1} / ${n} · ${esc(s.title)}</strong><span>${esc(s.asks || "")}</span>`;
+      playBtn.onclick = () => {
+        overview(false);
+        go(s.t0 + 0.02, true);
+      };
+    }
+    function ovGo(i) {
+      const n = film.scenes.length;
+      if (!n) return;
+      const next = clamp(i, 0, n - 1);
+      if (next === ovIdx && ovRef) return;
+      ovIdx = next;
+      drawOver();
+    }
+    function overview(open, idx) {
       if (!open) {
         over.hidden = true;
         return;
       }
       if (on) pause();
-      over.innerHTML = `<h2><span>${esc(film.one || film.title)}</span><button>回到画面</button></h2>`;
-      over.querySelector("button").onclick = () => overview(false);
-      const g = el("le-gr");
-      film.scenes.forEach(s => {
-        const c = el("le-cd", "button"),
-          k = document.createElement("canvas");
-        c.append(k, el("", "strong", esc(s.title)), el("", "span", esc(s.asks)));
-        c.onclick = () => {
-          overview(false);
-          go(s.t0 + 0.02, true);
-        };
-        g.append(c);
-        const [cw, ch] = film.tall ? [320, 460] : [420, 236]; // 竖屏上摆的是竖版线稿，格子也竖过来
-        k.style.aspectRatio = `${cw}/${ch}`;
-        thumb(k, cw, ch, keyT(s));
-        k.style.width = "100%";
-        k.style.height = "auto";
+      const n = film.scenes.length;
+      ovIdx =
+        idx != null
+          ? clamp(idx, 0, Math.max(0, n - 1))
+          : ended || t >= film.total - 0.05 || t < 0.05
+            ? 0
+            : film.now(t).scene.i;
+      over.innerHTML = "";
+      const wrap = el("le-ov-in");
+      const hd = el("", "h2", `<span>${esc(film.one || film.title)}</span><button>回到画面</button>`);
+      hd.querySelector("button").onclick = () => overview(false);
+      wrap.append(hd);
+
+      const st = el(n <= 1 ? "le-ov-stage one" : "le-ov-stage"),
+        prev = el("le-ov-nav", "button", "‹"),
+        next = el("le-ov-nav", "button", "›"),
+        view = el("le-ov-view"),
+        k = document.createElement("canvas");
+      prev.setAttribute("aria-label", "上一幕");
+      next.setAttribute("aria-label", "下一幕");
+      prev.onclick = () => ovGo(ovIdx - 1);
+      next.onclick = () => ovGo(ovIdx + 1);
+      view.append(k);
+      let sw = null;
+      view.addEventListener("pointerdown", e => (sw = { x: e.clientX, y: e.clientY }));
+      view.addEventListener("pointerup", e => {
+        if (!sw) return;
+        const dx = e.clientX - sw.x,
+          dy = e.clientY - sw.y;
+        sw = null;
+        if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.4) ovGo(ovIdx + (dx < 0 ? 1 : -1));
       });
-      over.append(g);
+      view.addEventListener("pointercancel", () => (sw = null));
+      if (n <= 1) {
+        prev.hidden = next.hidden = true;
+        st.append(view);
+      } else st.append(prev, view, next);
+      wrap.append(st);
+
+      const bar = el("le-ov-tabs");
+      bar.setAttribute("role", "tablist");
+      const tabs = film.scenes.map((s, i) => {
+        const b = el("le-ov-tab", "button", `<b>${i + 1}</b>${esc(s.title)}`);
+        b.setAttribute("role", "tab");
+        b.onclick = () => ovGo(i);
+        bar.append(b);
+        return b;
+      });
+      if (n > 1) wrap.append(bar);
+
+      const meta = el("le-ov-meta"),
+        cap = el("le-ov-cap"),
+        playBtn = el("le-ov-play", "button", "▶ 重听这幕");
+      meta.append(cap, playBtn);
+      wrap.append(meta);
+
       const R = film.recap;
       if (R) {
         const w = el("le-keep");
@@ -6959,10 +7052,13 @@
             ),
           ),
         );
-        over.append(w);
+        wrap.append(w);
       }
+      over.append(wrap);
+      ovRef = { view, cv: k, prev, next, tabs, cap, playBtn };
       over.hidden = false;
       over.scrollTop = 0;
+      drawOver();
     }
     async function copy() {
       const { beat: b, scene: s } = film.now(t),
@@ -7073,6 +7169,23 @@
     addEventListener("keydown", e => {
       const k = e.key.toLowerCase();
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!over.hidden) {
+        if (k === "arrowleft") {
+          e.preventDefault();
+          ovGo(ovIdx - 1);
+        } else if (k === "arrowright") {
+          e.preventDefault();
+          ovGo(ovIdx + 1);
+        } else if (k === "o" || k === "escape") {
+          e.preventDefault();
+          overview(false);
+        } else if (k === " ") {
+          e.preventDefault();
+          overview(false);
+          play();
+        }
+        return;
+      }
       if (k === " ") {
         e.preventDefault();
         on ? pause() : play();
