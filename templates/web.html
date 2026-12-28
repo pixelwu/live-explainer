@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>讲解</title></head>
+<body>
+<script>
+const LESSON = /*剧本开始*/{ "title": "把剧本放在这里", "one": "", "scenes": [] }/*剧本结束*/;
+/* 引擎按顺序取，前一个取不到就换下一个。都取不到，也把讲稿和提问留给读者，不给一张白屏。 */
+(function next(urls) {
+  if (!urls.length) return fallback();
+  const s = document.createElement("script"); let done = 0;
+  const fail = () => { if (!done++) { s.remove(); next(urls.slice(1)); } }, timer = setTimeout(fail, 9000);
+  s.src = urls[0]; s.onerror = () => { clearTimeout(timer); fail(); };
+  s.onload = () => { clearTimeout(timer); if (!done++) LE.play(LESSON); };
+  document.head.append(s);
+})([
+  "https://cdn.jsdelivr.net/gh/pixelwu/live-explainer@v2.0.0/dist/live-explainer.js",
+  "https://fastly.jsdelivr.net/gh/pixelwu/live-explainer@v2.0.0/dist/live-explainer.js",
+  "https://pixelwu.github.io/live-explainer/dist/live-explainer.js"
+]);
+function fallback() {
+  const say = b => (typeof b === "string" ? b : b.say || ""), h = (t, x) => { const e = document.createElement(t); e.textContent = x; document.body.append(e); return e; };
+  document.body.style.cssText = "max-width:38em;margin:8vh auto;padding:0 6vw;font:18px/1.8 system-ui,sans-serif;color:#2A251F;background:#FCF9F2";
+  h("h1", LESSON.title); h("p", "这个页面取不到动画引擎，先看文字。想看动画：点下面复制剧本，贴到 pixelwu.github.io/live-explainer/play.html");
+  h("button", "复制剧本").onclick = e => navigator.clipboard.writeText(JSON.stringify(LESSON)).then(() => (e.target.textContent = "已复制"));
+  LESSON.scenes.forEach(s => { h("h2", s.asks || s.title); (s.beats || []).forEach(b => h("p", say(b))); });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,767 @@
+/* Live Explainer v2 · 7/7 播放器
+ * 一句 LE.play(剧本, { voice }) 就能放。界面全由这里生成，所以网页端只要引擎加剧本，不需要别的 HTML。
+ * 放的时候只剩画面、字幕和一条细进度；动一下鼠标，控件才出来。 */
+(function (G) {
+  "use strict";
+  const LE = G.LE,
+    { clamp, step } = LE;
+  const mmss = s => {
+    s = Math.max(0, Math.floor(s));
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  };
+  const el = (cls, tag = "div", html = "") => {
+    const d = document.createElement(tag);
+    d.className = cls;
+    if (html) d.innerHTML = html;
+    return d;
+  };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+  const CSS = th => `
+.le,.le *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+.le{position:fixed;inset:0;overflow:hidden;background:${th.bg1};color:${th.ink};font-family:${LE.font};user-select:none;-webkit-user-select:none}
+.le button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.le button:focus-visible,.le [tabindex]:focus-visible{outline:3px solid ${th.key};outline-offset:3px;border-radius:8px}
+.le-cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.le-asks{position:absolute;left:clamp(16px,3.4vw,52px);top:clamp(14px,3vw,38px);max-width:min(76vw,760px);font-size:clamp(17px,2vw,27px);font-weight:700;line-height:1.4;padding:.42em .8em .46em;border-radius:4px 18px 18px 18px;background:${th.card};border:2.5px solid ${th.ink};box-shadow:3px 5px 0 ${th.shade};opacity:0;pointer-events:none}
+.le-sub{position:absolute;left:6%;right:6%;bottom:78px;min-height:2.9em;display:flex;align-items:center;justify-content:center;text-align:center;font-size:clamp(18px,2.15vw,29px);font-weight:650;line-height:1.42;pointer-events:none;text-shadow:0 0 5px ${th.bg0},0 0 5px ${th.bg0},0 0 9px ${th.bg0},0 0 14px ${th.bg0}}
+.le-sub span{text-wrap:balance}
+.le-sub b{font-weight:800;color:var(--c);background:linear-gradient(var(--c),var(--c)) 0 96%/0 3px no-repeat;transition:background-size .32s}
+.le-sub b.on{background-size:100% 3px}
+.le-ui{position:absolute;left:0;right:0;bottom:0;padding:0 clamp(12px,2.2vw,32px) 12px;transition:opacity .3s}
+.le-tr{display:flex;gap:4px;height:22px;align-items:center;cursor:pointer;touch-action:none}
+.le-sg{position:relative;height:5px;border-radius:3px;background:${th.ink}26;overflow:hidden;transition:height .15s}
+.le-tr:hover .le-sg,.le-tr.drag .le-sg{height:9px}
+.le-sg i{position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(0);background:${th.ink}a6}
+.le-sg.now i{background:${th.key}}
+.le-row{display:flex;align-items:center;gap:clamp(8px,1.2vw,18px);height:36px;font-size:14px;font-variant-numeric:tabular-nums;transition:opacity .3s}
+.le-row button{height:34px;padding:0 10px;border-radius:9px;font-weight:650;white-space:nowrap}
+.le-row button:hover{background:${th.ink}14}
+.le-pp{width:40px;font-size:19px;padding:0!important}
+.le-ch{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.75;flex:1;min-width:0}
+.le.quiet .le-row{opacity:0;pointer-events:none}.le.quiet{cursor:none}
+.le-tip{position:absolute;bottom:64px;transform:translateX(-50%);padding:6px 6px 7px;border-radius:12px;background:${th.card};border:2px solid ${th.ink};text-align:center;font-size:13px;font-weight:650;pointer-events:none;box-shadow:3px 5px 0 ${th.shade}}
+.le-tip canvas{display:block;border-radius:7px;margin-bottom:5px}
+.le-sub.up{bottom:122px;min-height:0}
+.le.clean .le-sub{bottom:22px}.le.clean .le-sub.up{bottom:78px}.le.clean .le-ask{bottom:20px}
+.le-ask{position:absolute;left:0;right:0;bottom:66px;display:flex;gap:14px;justify-content:center;align-items:center;flex-wrap:wrap;padding:0 20px}
+.le-ask button{padding:.42em 1.15em .46em;border-radius:13px;background:${th.card};border:2.5px solid ${th.ink};font-size:clamp(16px,1.6vw,21px);font-weight:700;box-shadow:3px 4px 0 ${th.shade};transition:transform .12s}
+.le-ask button:hover{transform:translateY(-3px)}
+.le-ask button.yes{background:${th.soft.ok};border-color:${th.ok}}.le-ask button.no{background:${th.soft.bad};border-color:${th.bad}}
+.le-ask span{padding:.4em .9em;border-radius:12px;background:${th.soft.key};font-size:clamp(15px,1.6vw,20px);font-weight:700;color:${th.word.key}}
+.le-ring{width:34px;height:34px;transform:rotate(-90deg)}
+.le .le-veil{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:clamp(16px,2.4vw,28px);align-items:flex-start;text-align:left;width:100%;padding:0 50% 6vh clamp(24px,5.4vw,96px);transition:opacity .42s}
+.le-veil h1{font-size:clamp(28px,3.9vw,58px);line-height:1.24;font-weight:850;letter-spacing:-.01em;text-wrap:balance}
+@media (max-aspect-ratio:1/1){.le .le-veil{justify-content:flex-start;padding:11vh 7vw 0}.le-veil h1{font-size:clamp(28px,7.6vw,56px)}}
+.le-veil p{font-size:clamp(14px,1.4vw,18px);color:${th.mute};font-weight:600}
+.le-go{display:inline-flex;align-items:center;gap:14px;font-size:clamp(17px,1.7vw,22px)!important;font-weight:750!important}
+.le-go i{width:66px;height:66px;border-radius:50%;background:${th.key};border:3px solid ${th.ink};box-shadow:3px 5px 0 ${th.shade};display:grid;place-items:center;transition:transform .15s}
+.le-go:hover i{transform:scale(1.07)}.le-go i:after{content:"";border-left:20px solid ${th.ink};border-top:12px solid transparent;border-bottom:12px solid transparent;margin-left:5px}
+.le-over{position:absolute;inset:0;overflow:auto;background:${th.bg0};padding:clamp(16px,3.2vw,48px)}
+.le-over h2{font-size:clamp(20px,2.4vw,32px);font-weight:850;margin-bottom:.7em;display:flex;justify-content:space-between;gap:16px;align-items:baseline}
+.le-over h2 button{font-size:16px;font-weight:700;padding:6px 12px;border-radius:9px;border:2px solid ${th.ink};white-space:nowrap}
+.le-gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(270px,46%),1fr));gap:clamp(10px,1.4vw,20px)}
+.le-cd{text-align:left;padding:0!important}.le-cd canvas{width:100%;display:block;border:2.5px solid ${th.ink};border-radius:12px}
+.le-cd:hover canvas{border-color:${th.key}}.le-cd strong{display:block;margin-top:8px;font-size:16px}.le-cd span{font-size:14px;color:${th.word.mute}}
+.le-keep{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:18px clamp(20px,3vw,44px);margin-top:28px;padding-top:22px;border-top:2.5px solid ${th.ink}}
+.le-keep h3{font-size:15px;color:${th.word.key};margin-bottom:7px}.le-keep p{font-size:17px;line-height:1.62;margin-bottom:5px}
+.le-toast{position:absolute;left:50%;top:26px;transform:translateX(-50%);padding:10px 18px;border-radius:12px;background:${th.ink};color:${th.bg0};font-size:15px;font-weight:650;max-width:86vw;text-align:center}
+.le [hidden]{display:none!important}
+@media (max-width:640px){.le-sub{bottom:72px;left:4%;right:4%}.le-row .hide-s{display:none}}
+@media (prefers-reduced-motion:reduce){.le *{transition:none!important}}`;
+
+  /* 这个词说的是画面里哪样东西，就用那样东西的颜色；墨色的东西不上色，免得满屏都是重点 */
+  const tone = (film, a) => {
+    if (a.verb === "cam" || a.verb === "focus" || a.verb === "hide") return null;
+    if (a.verb === "mark") return "key";
+    const r = LE.find(film, a.verb === "set" ? a.id : a.args[a.verb === "morph" ? 1 : 0]);
+    if (!r) return null;
+    if (a.verb === "set") {
+      const l = a.prop.split(".").pop(),
+        k = r.o.tr[a.prop],
+        up = !k || a.value >= k.at(a.t - 0.01),
+        by = {
+          plug: a.value ? "ok" : "bad",
+          leak: up ? "bad" : "ok",
+          bad: up ? "bad" : "ok",
+          catch: "ok",
+          chain: "key",
+        }[l];
+      if (by) return by;
+    }
+    if (
+      r.o.is === "tree" &&
+      a.verb === "set" &&
+      typeof a.value === "number" &&
+      r.o.g.all.some(n => n.key === a.prop || r.o.g.alias[a.prop])
+    )
+      return a.value ? "ok" : "bad";
+    const c = r.o.tint;
+    return c === "ink" || c === "mute" ? null : c;
+  };
+  /* 字幕按标点断句，一次一小段，跟着嘴走 */
+  LE.lines = b => {
+    if (b._ln) return b._ln;
+    const out = [],
+      s = b.text,
+      push = (x, y) => {
+        if (s.slice(x, y).replace(/[\s，。；：、！？]/g, "")) out.push([x, y]);
+      };
+    let a = 0,
+      p = 0;
+    for (let i = 1; i <= s.length; i++) {
+      const cut = i === s.length || (/[，。；：！？]/.test(s[i - 1]) && !/[”」]/.test(s[i] || ""));
+      if (!cut) continue;
+      if (i - a > 23 && p > a) {
+        push(a, p);
+        a = p;
+      }
+      if (/[。！？；]/.test(s[i - 1]) || i === s.length) {
+        push(a, i);
+        a = i;
+      }
+      p = i;
+    }
+    return (b._ln = out);
+  };
+
+  LE.play = async function (lesson, opt = {}) {
+    LE.useCanvasMeasure();
+    const themeName = opt.theme || lesson.theme || "paper",
+      hash = location.hash,
+      has = k => new RegExp("[#&]" + k + "\\b").test(hash),
+      num = k => {
+        const m = hash.match(new RegExp("[#&]" + k + "=([\\d.]+)"));
+        return m ? +m[1] : null;
+      };
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    let map = null,
+      film = LE.compile(lesson, null),
+      clock = null,
+      voice = null;
+    const th =
+      (typeof themeName === "object" ? Object.assign({}, LE.themes.paper, themeName) : LE.themes[themeName]) ||
+      LE.themes.paper;
+    document.title = film.title;
+    const st = document.createElement("style");
+    st.textContent = CSS(th);
+    document.head.appendChild(st);
+    const root = el("le"),
+      cv = el("le-cv", "canvas"),
+      asks = el("le-asks"),
+      sub = el("le-sub"),
+      ask = el("le-ask"),
+      ui = el("le-ui"),
+      tr = el("le-tr"),
+      row = el("le-row"),
+      tip = el("le-tip"),
+      veil = el("le-veil", "button"),
+      over = el("le-over"),
+      toast = el("le-toast");
+    (opt.mount || document.body).appendChild(root);
+    root.append(cv, asks, ask, sub, ui, tip, veil, over, toast);
+    ui.append(tr, row);
+    ask.hidden = tip.hidden = over.hidden = toast.hidden = true;
+    if (!opt.mount) document.body.style.margin = "0";
+    row.innerHTML = `<button class="le-pp" aria-label="播放或暂停">▶</button><span class="le-tm"></span><span class="le-ch"></span><button class="le-sd hide-s"></button><button class="le-sp" title="语速">1x</button><button class="le-ov" title="总览 (O)">总览</button><button class="le-ai hide-s" title="复制这一刻的上下文 (C)">问 AI</button>`;
+    const $ = s => root.querySelector(s),
+      stage = new LE.Stage(cv, th),
+      mini = new LE.Stage(document.createElement("canvas"), th);
+    stage.calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+    tip.append(mini.cv, el("", "span"));
+    let t = 0,
+      on = false,
+      speed = 1,
+      drag = false,
+      lastSub = "",
+      lastMove = 0,
+      segs = [],
+      picks = new Map(),
+      tamper = null,
+      ended = false;
+    const say = (m, ms = 2600) => {
+      toast.textContent = m;
+      toast.hidden = false;
+      clearTimeout(say.k);
+      say.k = setTimeout(() => (toast.hidden = true), ms);
+    };
+    let room = null,
+      still = null; // 开场剧照停在第几秒；开始播放后为空
+    const resize = () => {
+      const w = root.clientWidth,
+        h = root.clientHeight,
+        foot = ui.hidden ? Math.min(98, h * 0.17) : Math.min(150, h * 0.24),
+        tall = h > w;
+      const safe =
+        still == null
+          ? { x: w * 0.025, y: h * 0.03, w: w * 0.95, h: h * 0.97 - foot }
+          : tall
+            ? { x: w * 0.06, y: h * 0.5, w: w * 0.88, h: h * 0.36 }
+            : { x: w * 0.5, y: h * 0.13, w: w * 0.46, h: h * 0.7 };
+      room = safe;
+      stage.size(w, h, Math.min(2, devicePixelRatio || 1), safe);
+      draw();
+    };
+    const raise = () => {
+      if (still != null) {
+        still = null;
+        resize();
+      }
+    };
+
+    function layTrack() {
+      tr.innerHTML = "";
+      segs = film.scenes.map(s => {
+        const d = el("le-sg");
+        d.style.flex = `${Math.max(1, s.t1 - s.t0)} 0 0`;
+        d.innerHTML = "<i></i>";
+        tr.appendChild(d);
+        return { d, i: d.firstChild, s };
+      });
+    }
+    function layVeil() {
+      const kind = map ? "有配音" : voice ? "用浏览器朗读" : "无声，看字幕";
+      veil.innerHTML = `<h1>${esc(film.title)}</h1><span class="le-go"><i></i>开始</span><p>${film.scenes.length} 幕，${mmss(film.total)}，<span class="le-vs">${kind}</span></p>`;
+    }
+
+    /* —— 一帧：t 决定一切，包括字幕、疑问、停下来猜的按钮 —— */
+    function draw() {
+      if (!stage.w) return;
+      if (still != null) return stage.render(film, still);
+      if (tamper && (t < tamper.a || t > tamper.b)) restore();
+      const { beat: b, scene: s } = film.now(t),
+        d = t - s.t0;
+      const show = veil.hidden && !asks.hidden && s.asks ? Math.min(step(0.1, 0.6, d), 1 - step(3.2, 3.9, d)) : 0,
+        cut = show * Math.min(66, stage.h * 0.09);
+      /* 疑问冒出来，画面往下让一让；停下来猜的按钮冒出来，画面往上让一让 */
+      const pr = film.beats[b.i - 1],
+        wait = Math.max(
+          b.think ? step(b.t1 - 0.1, b.t1 + 0.5, t) : 0,
+          pr && pr.think ? 1 - step(pr.t2, pr.t2 + 0.5, t) : 0,
+        ),
+        lift = wait * Math.min(54, stage.h * 0.075);
+      stage.safe = Object.assign({}, room, { y: room.y + cut, h: room.h - cut - lift });
+      stage.render(film, t);
+      if (asks._s !== s) {
+        asks._s = s;
+        asks.textContent = s.asks;
+      }
+      asks.style.opacity = show;
+      asks.style.transform = `translateY(${(1 - show) * -10}px)`;
+      const ln = LE.lines(b);
+      let i = ln.length - 1;
+      while (i > 0 && b.at(ln[i][0]) - 0.1 > t) i--;
+      const key = veil.hidden && ln[i] ? b.i + ":" + i : "";
+      if (key !== lastSub) {
+        lastSub = key;
+        sub.innerHTML = "";
+        if (key) {
+          const [x, y] = ln[i],
+            box = document.createElement("span");
+          let p = x;
+          for (const c of b.cues) {
+            const col = c.acts.map(a => tone(film, a)).find(Boolean);
+            if (!col || c.b <= x || c.a >= y || c.a < p) continue;
+            box.append(b.text.slice(p, c.a));
+            const m = document.createElement("b");
+            m.textContent = b.text.slice(c.a, Math.min(c.b, y));
+            m.style.setProperty("--c", th.word[col] || th.ink);
+            m._t = c.t;
+            box.append(m);
+            p = Math.min(c.b, y);
+          }
+          box.append(b.text.slice(p, y).replace(/[，。；：、]\s*$/, ""));
+          sub.append(box);
+        }
+      }
+      sub.querySelectorAll("b").forEach(m => m.classList.toggle("on", t >= m._t));
+      for (const g of segs) {
+        g.i.style.transform = `scaleX(${clamp((t - g.s.t0) / (g.s.t1 - g.s.t0))})`;
+        g.d.classList.toggle("now", g.s === s);
+      }
+      $(".le-tm").textContent = `${mmss(t)} / ${mmss(film.total)}`;
+      $(".le-ch").textContent = s.title;
+      prompt(b);
+    }
+    function prompt(b) {
+      const inside = veil.hidden && b.think && t >= b.t1 + 0.15 && t < b.t2 - 0.02;
+      sub.classList.toggle("up", !!inside);
+      if (!inside) {
+        if (!ask.hidden && ask._b) ask.hidden = true;
+        ask._b = null;
+        cv.style.cursor = "";
+        return;
+      }
+      if (ask._b !== b) {
+        ask._b = b;
+        ask.hidden = false;
+        ask.innerHTML = "";
+        const S = b.src;
+        if (S.ask)
+          S.ask.forEach((o, i) => {
+            const k = document.createElement("button");
+            k.textContent = o;
+            k.onclick = () => {
+              if (picks.has(b.i)) return;
+              picks.set(b.i, i);
+              const ok = S.answer == null || i === S.answer;
+              k.className = ok ? "yes" : "no";
+              setTimeout(() => go(b.t2 + 0.01, true), 750);
+            };
+            ask.append(k);
+          });
+        else {
+          const h = document.createElement("span");
+          h.textContent = String(S.try).replace(/^\S+\s*/, "") || "点一点画面试试";
+          const k = document.createElement("button");
+          k.textContent = "继续";
+          k.onclick = () => go(b.t2 + 0.01, true);
+          ask.append(h, k);
+        }
+        picks.delete(b.i);
+        const r = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        r.setAttribute("viewBox", "0 0 36 36");
+        r.setAttribute("class", "le-ring");
+        r.innerHTML = `<circle cx="18" cy="18" r="14" fill="none" stroke="${th.ink}33" stroke-width="5"/><circle cx="18" cy="18" r="14" fill="none" stroke="${th.key}" stroke-width="5" stroke-dasharray="88 88"/>`;
+        ask.append(r);
+        ask._r = r.lastChild;
+      }
+      const gone = tamper && tamper.held ? (performance.now() - tamper.last) / PATIENCE : (t - b.t1) / (b.t2 - b.t1);
+      ask._r.setAttribute("stroke-dashoffset", 88 * clamp(gone));
+    }
+    /* 上手试：点一下就改模型的旋钮；这段时间一过，剧本把一切放回原位。
+     * 正动着手的人不催：时间到了先停住等他，这么多毫秒没再点，或者他点了“继续”，才接着讲 */
+    const PATIENCE = 6000;
+    function poke(x, y) {
+      const { beat: b } = film.now(t);
+      if (!b.src.try || t < b.t1 || t >= b.t2) return false;
+      const id = b.tryId,
+        key = stage.hit(film, x, y, t, id);
+      if (!key) return false;
+      const o = film.objs.get(id),
+        /* 看的是旋钮要去哪，不是走到哪了：连着点两下，就是拧过去再拧回来 */
+        r = o.part.poke && o.part.poke(o, key, Math.max(t, Math.min(t + 0.4, b.t2 - 0.01)));
+      if (!r) return false;
+      if (!tamper) tamper = { a: b.t1, b: b.t2, o, was: new Map() };
+      tamper.last = performance.now();
+      const k = o.tr[r.prop];
+      if (!tamper.was.has(r.prop)) tamper.was.set(r.prop, k.k.slice());
+      k.k = k.k.filter(s => s.a <= t);
+      on ? k.put(t, 0.35, r.to) : k.put(t - 0.002, 0, r.to); // 暂停着也能试，点了当场就变
+      if (o.part.prepare) o.sim = o.part.prepare(o, film);
+      return true;
+    }
+    function restore() {
+      for (const [p, k] of tamper.was) tamper.o.tr[p].k = k;
+      if (tamper.o.part.prepare) tamper.o.sim = tamper.o.part.prepare(tamper.o, film);
+      tamper = null;
+    }
+
+    const mark = () => {
+      $(".le-pp").textContent = on ? "❚❚" : "▶";
+      wake();
+    };
+    async function play() {
+      if (tamper && tamper.held) return go(tamper.b + 0.01, true);
+      if (!clock) await tune();
+      raise();
+      if (!veil.hidden) {
+        veil.style.opacity = 0;
+        setTimeout(() => (veil.hidden = true), 420);
+      }
+      over.hidden = true;
+      if (t >= film.total - 0.1) {
+        t = 0;
+        clock.seek(0);
+      }
+      ended = false;
+      on = true;
+      try {
+        await clock.play();
+      } catch (e) {
+        on = false;
+        say("浏览器没让声音播出来，再点一次播放");
+      }
+      mark();
+    }
+    function pause() {
+      on = false;
+      clock && clock.pause();
+      mark();
+    }
+    function go(x, keep) {
+      t = clamp(x, 0, film.total);
+      if (clock) clock.seek(t);
+      veil.hidden = true;
+      raise();
+      ended = false;
+      draw();
+      if (keep && !on) play();
+    }
+    const hop = d => {
+      const b = film.now(t).beat,
+        bs = film.beats;
+      go(d < 0 && t - b.t0 > 1.2 ? b.t0 : bs[clamp(b.i + d, 0, bs.length - 1)].t0);
+    };
+    const wake = () => {
+      lastMove = performance.now();
+      root.classList.remove("quiet");
+    };
+    /* 有配音用配音；没有就请浏览器念；再没有就按估时无声放。中途失声也接着放，不停在半路 */
+    async function tune() {
+      const mute = tune.mute;
+      if (clock) clock.pause();
+      if (map && !mute) clock = LE.clocks.audio(film, tune.blob || (tune.blob = LE.voice.track(film, map)));
+      else if (voice && !mute)
+        clock = LE.clocks.speech(film, voice, () => {
+          say("这里放不出语音，改成看字幕");
+          voice = null;
+          tune().then(() => on && clock.play());
+        });
+      else clock = LE.clocks.silent(film);
+      clock.rate(speed);
+      clock.seek(t);
+      $(".le-sd").textContent = clock.kind === "silent" ? "无声" : "有声";
+      $(".le-sd").hidden = !map && !voice && !mute;
+      return clock;
+    }
+    const remap = m => {
+      const r = t / film.total;
+      map = m;
+      tune.blob = null;
+      film = LE.compile(lesson, map);
+      t = r * film.total;
+      clock = null;
+      layTrack();
+      layVeil();
+      lastSub = "";
+      G.__LE__ = api();
+      draw();
+    };
+
+    function loop() {
+      requestAnimationFrame(loop);
+      const idle = tamper && performance.now() - tamper.last;
+      if (tamper && tamper.held && !drag) return idle > PATIENCE ? go(tamper.b + 0.01, true) : prompt(film.now(t).beat);
+      if (!on || drag) return;
+      const n = clock.now();
+      if (tamper && n >= tamper.b - 0.06 && idle < PATIENCE) {
+        t = tamper.b - 0.06;
+        tamper.held = true;
+        pause();
+        return draw();
+      }
+      if (n >= film.total - 0.02 && !ended) {
+        ended = true;
+        t = film.total;
+        pause();
+        draw();
+        setTimeout(() => ended && overview(true), 700);
+        return;
+      }
+      t = n;
+      draw();
+      if (performance.now() - lastMove > 2400) root.classList.add("quiet");
+    }
+
+    const thumb = (cv, w, h, x) => {
+      const s = new LE.Stage(cv, th);
+      s.calm = true;
+      s.size(w, h, Math.min(2, devicePixelRatio || 1), { x: w * 0.03, y: h * 0.04, w: w * 0.94, h: h * 0.92 });
+      /* 回看用的总览不打聚光：聚光是讲到那句时提醒往哪儿看的，静下来看，要整张都清楚 */
+      s.render(Object.assign({}, film, { focus: [{ t: -1, refs: null }] }), x);
+    };
+    /* 没指定剧照，就用第一幕收尾那一刻：问题刚摆出来，答案还没给 */
+    const posterAt = () => {
+      const p = lesson.poster,
+        b = typeof p === "string" && film.beats.find(b => b.text.includes(p));
+      return b ? b.t1 : typeof p === "number" ? clamp(p, 0, film.total) : film.scenes[0] ? film.scenes[0].t1 - 0.4 : 0;
+    };
+    const keyT = s => {
+      const b = s.beats.find(b => b.src.key) || s.beats[s.beats.length - 1];
+      return b ? LE.rest(film, b) : s.t1;
+    };
+    function overview(open) {
+      if (!open) {
+        over.hidden = true;
+        return;
+      }
+      if (on) pause();
+      over.innerHTML = `<h2><span>${esc(film.one || film.title)}</span><button>回到画面</button></h2>`;
+      over.querySelector("button").onclick = () => overview(false);
+      const g = el("le-gr");
+      film.scenes.forEach(s => {
+        const c = el("le-cd", "button"),
+          k = document.createElement("canvas");
+        c.append(k, el("", "strong", esc(s.title)), el("", "span", esc(s.asks)));
+        c.onclick = () => {
+          overview(false);
+          go(s.t0 + 0.02, true);
+        };
+        g.append(c);
+        k.style.aspectRatio = "16/9";
+        thumb(k, 420, 236, keyT(s));
+        k.style.width = "100%";
+        k.style.height = "auto";
+      });
+      over.append(g);
+      const R = film.recap;
+      if (R) {
+        const w = el("le-keep");
+        (Array.isArray(R) ? [["记住", R]] : Object.entries(R)).forEach(([h, v]) =>
+          w.append(
+            el(
+              "",
+              "div",
+              `<h3>${esc(h)}</h3>${[]
+                .concat(v)
+                .map(x => `<p>${esc(x)}</p>`)
+                .join("")}`,
+            ),
+          ),
+        );
+        over.append(w);
+      }
+      over.hidden = false;
+      over.scrollTop = 0;
+    }
+    async function copy() {
+      const { beat: b, scene: s } = film.now(t),
+        said = film.beats
+          .slice(Math.max(0, b.i - 2), b.i + 1)
+          .map(x => x.text)
+          .join(""),
+        seen = film.order
+          .filter(o => o.tr.appear.at(t) > 0.5 && o.scene.place === s.place)
+          .map(o => (o.part.tell ? o.part.tell(o, t) : o.spec.t || o.id))
+          .join("、");
+      const m = `我在看《${film.title}》，停在 ${mmss(t)}，这一幕在回答“${s.asks || s.title}”。\n刚讲到：“${said}”\n画面上有：${seen}。\n我没想通的是：`;
+      try {
+        await navigator.clipboard.writeText(m);
+      } catch (e) {
+        const a = document.createElement("textarea");
+        a.value = m;
+        root.append(a);
+        a.select();
+        document.execCommand("copy");
+        a.remove();
+      }
+      say("这一刻讲到哪、画面上有什么，都复制好了，贴给 AI 接着问");
+    }
+
+    /* —— 手 —— */
+    veil.onclick = () => play();
+    $(".le-pp").onclick = () => (on ? pause() : play());
+    $(".le-ov").onclick = () => overview(over.hidden);
+    $(".le-ai").onclick = copy;
+    $(".le-sp").onclick = () => {
+      const L = [1, 1.25, 1.5, 0.8];
+      speed = L[(L.indexOf(speed) + 1) % L.length];
+      $(".le-sp").textContent = speed + "x";
+      clock && clock.rate(speed);
+    };
+    $(".le-sd").onclick = async () => {
+      tune.mute = !tune.mute;
+      const w = on;
+      if (w) pause();
+      await tune();
+      if (w) play();
+    };
+    cv.onclick = e => {
+      if (poke(e.clientX, e.clientY)) return draw();
+      on ? pause() : play();
+    };
+    root.addEventListener("pointermove", e => {
+      wake();
+      if (ask._b && ask._b.src.try)
+        cv.style.cursor = stage.hit(film, e.clientX, e.clientY, t, ask._b.tryId) ? "pointer" : "";
+    });
+    const at = e => {
+      const r = tr.getBoundingClientRect();
+      return clamp((e.clientX - r.left) / r.width) * film.total;
+    };
+    let tt = 0;
+    tr.addEventListener("pointermove", e => {
+      const x = at(e),
+        r = root.getBoundingClientRect();
+      if (drag) {
+        t = x;
+        draw();
+      }
+      tip.hidden = false;
+      tip.style.left = clamp(e.clientX - r.left, 122, r.width - 122) + "px";
+      tip.lastChild.textContent = `${film.now(x).scene.title}  ${mmss(x)}`;
+      if (performance.now() - tt > 45) {
+        tt = performance.now();
+        mini.calm = true;
+        if (!mini.w) mini.size(220, 124, 2, { x: 5, y: 4, w: 210, h: 116 });
+        mini.cv.style.width = "220px";
+        mini.render(film, x);
+      }
+    });
+    tr.addEventListener("pointerdown", e => {
+      drag = true;
+      tr.classList.add("drag");
+      tr.setPointerCapture(e.pointerId);
+      veil.hidden = true;
+      raise();
+      t = at(e);
+      draw();
+    });
+    const up = () => {
+      if (!drag) return;
+      drag = false;
+      tr.classList.remove("drag");
+      clock && clock.seek(t);
+      ended = false;
+    };
+    tr.addEventListener("pointerup", up);
+    tr.addEventListener("pointercancel", up);
+    tr.addEventListener("pointerleave", () => {
+      if (!drag) tip.hidden = true;
+    });
+    addEventListener("keydown", e => {
+      const k = e.key.toLowerCase();
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (k === " ") {
+        e.preventDefault();
+        on ? pause() : play();
+      } else if (k === "arrowleft") hop(-1);
+      else if (k === "arrowright") hop(1);
+      else if (k === "o") overview(over.hidden);
+      else if (k === "escape") overview(false);
+      else if (k === "c") copy();
+      else if (k === "f")
+        document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen && root.requestFullscreen();
+      else return;
+      wake();
+    });
+    addEventListener("resize", resize);
+
+    /* —— 起步 —— */
+    const api = () => ({
+      film,
+      seek: x => {
+        t = clamp(+x || 0, 0, film.total);
+        clock && clock.seek(t);
+        veil.hidden = true;
+        raise();
+        draw();
+        return true;
+      },
+      play,
+      pause,
+      go,
+      get t() {
+        return t;
+      },
+      get clock() {
+        return clock;
+      },
+      report: () => LE.report(film),
+      overview,
+      stage,
+    });
+    layTrack();
+    G.__LE__ = api();
+    G.seek = x => G.__LE__.seek(x);
+    const errs = film.issues.filter(i => i.lv === "error");
+    if (film.issues.length) console[errs.length ? "warn" : "info"]("剧本体检\n" + LE.report(film));
+    /* 声音按这个顺序找：配音包 → 现场请 Gemini 配 → 浏览器朗读 → 无声。前一种没有，自动落到后一种 */
+    if (opt.voice)
+      try {
+        const m = await LE.voice.pack(opt.voice);
+        if (m.size) remap(m);
+      } catch (e) {
+        console.warn("配音包没取到，换下一种办法：", e);
+      }
+    if (!map && lesson.voice !== "none") {
+      voice = await LE.voice.browser();
+      const g =
+        lesson.voice === "gemini"
+          ? {}
+          : lesson.voice && lesson.voice.gemini != null
+            ? { key: lesson.voice.gemini, voice: lesson.voice.name }
+            : null;
+      if (g) {
+        const tell = (i, n) => {
+          const v = $(".le-vs");
+          if (v) v.textContent = i < n ? `正在配音 ${i}/${n}，也可以先看` : "有配音";
+        };
+        setTimeout(() => tell(0, film.beats.length));
+        LE.voice
+          .gemini(film.beats.map(b => b.text).filter(Boolean), Object.assign({ onStep: tell }, g))
+          .then(m => {
+            if (!veil.hidden) return remap(m); // 还没开始看，直接换上
+            say("配音好了，下次点播放就有声音");
+            const once = () => {
+              if (on) return;
+              root.removeEventListener("click", once, true);
+              remap(m);
+            };
+            root.addEventListener("click", once, true);
+          })
+          .catch(e => {
+            console.warn("Gemini 没配成，用浏览器朗读：", e);
+            layVeil();
+          });
+      }
+    }
+    layVeil();
+    t = num("t") || num("frame") || 0;
+    if (num("t") != null || num("frame") != null) veil.hidden = true;
+    else still = posterAt();
+    /* 导出视频用：去掉进度条和按钮，字幕、疑问、停下来猜的那几秒都留着 */
+    if (has("clean") || has("frame")) {
+      ui.hidden = true;
+      root.classList.add("clean");
+    }
+    resize();
+    G.__LE__ = api();
+    if (has("overview")) {
+      veil.hidden = true;
+      overview(true);
+    }
+    if (has("sheet")) LE.sheet(film, root, th);
+    if (has("report")) root.outerHTML = `<pre id="le-report">${esc(JSON.stringify(LE.digest(film)))}</pre>`;
+    requestAnimationFrame(loop);
+    root.dataset.ready = "1";
+    return G.__LE__;
+  };
+
+  /* 一句话说完、画面落定的那一刻。每幕最后一句要再早一点：镜头会提前动身去下一幕 */
+  LE.rest = (film, b) => {
+    const list = film.scenes[b.si].beats;
+    return Math.max(b.t0, b.t2 - b.think - (b === list[list.length - 1] ? 0.4 : 0.12));
+  };
+
+  /* 一张图看完整课：每句一格，配上台词和体检结果。给人审片，也给能看图的 AI 自查。 */
+  LE.sheet = function (film, root, th) {
+    root.style.position = "static";
+    root.style.height = "auto";
+    [...root.children].forEach(c => (c.hidden = true));
+    const box = el("le-over");
+    box.style.cssText = "position:static;min-height:100vh";
+    const g = el("le-gr");
+    g.style.gridTemplateColumns = "repeat(4,1fr)";
+    const err = film.issues.length;
+    box.innerHTML = `<h2><span>${esc(film.title)}：${film.beats.length} 句，${mmss(film.total)}，画面停着的时间占 ${(film.still.ratio * 100).toFixed(0)}%，${err} 条提醒</span></h2>`;
+    film.beats.forEach(b => {
+      const c = el("le-cd"),
+        k = document.createElement("canvas");
+      c.append(k, el("", "span", `<b>${b.si + 1}.${b.bi + 1}</b> ${esc(b.text)}`));
+      g.append(c);
+      const s = new LE.Stage(k, th);
+      s.calm = true;
+      s.size(384, 216, 1, { x: 10, y: 8, w: 364, h: 200 });
+      s.render(film, LE.rest(film, b));
+    });
+    box.append(g);
+    if (err) {
+      const p = el("", "pre", esc(LE.report(film)));
+      p.style.cssText = "margin-top:20px;font:14px/1.7 " + LE.font + ";white-space:pre-wrap";
+      box.append(p);
+    }
+    root.append(box);
+  };
+})(typeof globalThis !== "undefined" ? globalThis : this);

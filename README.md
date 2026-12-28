@@ -1,71 +1,43 @@
-# Live Explainer（零渲染极速动态讲解框架）
+# Live Explainer v2
 
-一个面向 AI Agent 与网页对话场景的**零渲染、代码驱动动态讲解框架**：绕开耗时十几分钟的视频渲染管线，用可复用的前端引擎 + 语音同步，快速生成单个离线可播的动态结构讲解 HTML。
+把一个概念讲成一节会动、会说话、能停下来动手试的网页小课。AI 只写一份几 KB 的剧本，画面、镜头、配音对时都由引擎完成。
 
-> **当前版本（v1）状态**：工程底盘（并发本地 TTS 打包、单轨音画同步、章节进度条、SVG 基础图元）已跑通，但视觉表现与叙事体验仍偏“自动翻页 PPT”。**本项目正在进行 v2 架构重设计**，完整需求与放开重构范围见 👉 [`REDESIGN_BRIEF.md`](./REDESIGN_BRIEF.md)。
+先看成品，双击就能放，不用联网：
 
----
+| 课 | 拐几个弯 | 打开 | 剧本 |
+|---|---|---|---|
+| 同样是方框加箭头，为什么这张图走不通？ | 10 幕 47 句 | [`and-or-tree.html`](examples/and-or-tree.html) | [剧本](examples/and-or-tree.lesson.json) |
+| 检查结果是阳性，真得病的可能有多大？ | 5 幕 22 句 | [`positive-test.html`](examples/positive-test.html) | [剧本](examples/positive-test.lesson.json) |
+| 切菜快了一倍，怎么还是那个点开饭？ | 4 幕 15 句 | [`critical-path.html`](examples/critical-path.html) | [剧本](examples/critical-path.lesson.json) |
+| 积木图鉴：十一台可调的小机器（无声） | 10 幕 17 句 | [`parts.html`](examples/parts.html) | [剧本](examples/parts.lesson.json) |
 
-## 在线预览当前 v1 成品
+![v1 和 v2 讲同一件事](预览/v1和v2-同一件事.jpg)
 
-- **HTML 成品直览（GitHub Pages）**：[看懂线稿图背后的结构：流程图 vs AND-OR 树](https://pixelwu.github.io/live-explainer/examples/and-or-tree.html)
-- **仓库内离线单文件**：[`examples/and-or-tree.html`](./examples/and-or-tree.html)（约 1.6 MB，内置配音，下载后浏览器直接打开）
+## 怎么用
 
-### v1 现状截图（供直观诊断“PPT 感”问题）
-
-| 封面 | 第 1 幕：流程图 vs 结构图 |
-|---|---|
-| ![start](docs/current-screenshots/01-start-screen.png) | ![ch1](docs/current-screenshots/02-ch1-flowchart-vs-structure.png) |
-
-| 第 3 幕：三层 AND-OR 树 | 第 4 幕：动态权重与场景切换 |
-|---|---|
-| ![ch3](docs/current-screenshots/03-ch3-three-layer-boxes.png) | ![ch4](docs/current-screenshots/04-ch4-dynamic-weights.png) |
-
----
-
-## 目录结构
-
-```text
-live-explainer/
-├── README.md                       # 项目说明与在线预览入口
-├── REDESIGN_BRIEF.md               # v2 全面重设计任务书（核心设计输入）
-├── SKILL.md                        # 当前 v1 的 Agent Skill 指令与编剧规范
-├── scripts/
-│   └── build.py                    # 并发 edge-tts 语音合成 + 本地缓存 + ffmpeg 拼接 + 单文件打包
-├── framework/
-│   ├── shell.html                  # 播放器 HTML 外壳模板
-│   ├── tokens.css                  # 设计变量（v1 样式）
-│   ├── motion.css                  # 动效与状态样式（v1 样式）
-│   ├── player.css                  # 播放器布局与组件样式（v1 样式）
-│   ├── player.js                   # 确定性节拍时间轴与音频同步状态机
-│   └── stage-kit.js                # SVG 几何图元引擎（band / node / edge / wall / meter / note / divider）
-├── examples/
-│   ├── and-or-tree.lesson.json     # 样例课程剧本数据
-│   └── and-or-tree.html            # 构建产出的离线单文件成品
-└── docs/
-    └── current-screenshots/        # v1 渲染现状关键帧截图
-```
-
----
-
-## 本地快速运行（v1 复现）
-
-需要本地已安装 `uv` 与 `ffmpeg`：
+**有命令行。** 要 [uv](https://docs.astral.sh/uv/)，不要 ffmpeg。
 
 ```bash
-# 重新打包样例并自动打开（首次合成语音约 4-8 秒，命中本地缓存后 < 1.5 秒）
-uv run scripts/build.py examples/and-or-tree.lesson.json -o examples/and-or-tree.html --open
-
-# 跳过语音合成，快速静音预览排版（< 0.1 秒）
-uv run scripts/build.py examples/and-or-tree.lesson.json -o examples/and-or-tree.html --no-audio --open
+uv run scripts/le.py check 课.lesson.json          # 只体检，马上出结果
+uv run scripts/le.py build 课.lesson.json --open   # 配音，打包成一个离线 HTML
+uv run scripts/le.py sheet 课.lesson.json          # 每句一格的总览图（要本机有 Chrome）
 ```
 
----
+**自己的运行时，没有 Python。** 引擎、剧本、配音包，三段文字拼起来就是成品，照抄 [`scripts/pack.rs`](scripts/pack.rs)。
 
-## 下一步：v2 重设计方向
+**只有聊天窗口。** 把 [`SKILL.md`](SKILL.md) 贴给它，它会输出一个小 HTML，引擎从 CDN 取。这条路要等仓库打了 `v2.0.0` 标签才通。取不到引擎，就把剧本贴进 [`play.html`](play.html)。
 
-详见 [`REDESIGN_BRIEF.md`](./REDESIGN_BRIEF.md)，核心目标包括：
-1. **彻底打破 PPT 感**：从“方框 + 箭头 + 离散淡入”升级为具备镜头语言、连续过程动画、具象物理/空间隐喻的视频级动态讲解。
-2. **站在学生视角按知识维度展开**：从“照本宣科念大纲”升级为“现象困惑 → 直觉碰撞 → 具象演化 → 抽离骨架”的叙事与编剧范式。
-3. **多平台原生兼容**：同一套核心架构需同时适配纯网页对话（无 Shell/无本地依赖）、本地 Agent 运行时、以及云端自动化任务环境。
-4. **速度与效果平衡**：保持极低单课生成成本与高稳定性，不牺牲快节奏学习体验。
+播放时：空格播放暂停，← → 换句，O 看总览，F 全屏，C 把讲到这里的内容复制下来，贴给 AI 接着问。让你动手的地方，你点着它就等着，停手六秒才往下讲。
+
+## 里面有什么
+
+```
+SKILL.md          写课的规矩和剧本写法，给 AI 看的只有这一份
+ARCHITECTURE.md   为什么这样拆、接口约定、落地清单
+docs/             同一节课，v1 和 v2 怎么讲，逐幕对照
+engine/           引擎源码，七个文件，按顺序拼起来就是 dist/
+dist/             拼好的引擎，约 200 KB
+scripts/          le.py 命令行，pack.rs 纯 Rust 打包
+templates/        聊天窗口用的网页壳
+examples/ 预览/   样课和截图
+```

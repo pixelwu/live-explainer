@@ -1,0 +1,1111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>同样是方框加箭头，为什么这张图走不通？</title></head>
+<body>
+<script>
+const LESSON = /*剧本开始*/{
+ "title": "同样是方框加箭头，为什么这张图走不通？",
+ "one": "看到箭头，先给它配个字：是“然后”，还是“要靠”。",
+ "terms": [
+  "流程图",
+  "与或树"
+ ],
+ "poster": "先走哪边",
+ "scenes": [
+  {
+   "title": "小点卡住了",
+   "asks": "一样的方框，一样的箭头，怎么就走不通了？",
+   "stage": {
+    "w": {
+     "is": "walk",
+     "at": [
+      50,
+      14
+     ],
+     "steps": [
+      "点抢购",
+      "验身份",
+      "扣库存",
+      "抢到"
+     ],
+     "runner": "dot"
+    },
+    "dot": {
+     "icon": "dot",
+     "tint": "key",
+     "size": 0.9
+    },
+    "t": {
+     "is": "tree",
+     "at": [
+      50,
+      74
+     ],
+     "plain": 1,
+     "t": "活动不砸",
+     "all": {
+      "jam": {
+       "t": "别挤垮",
+       "any": [
+        "排队取号",
+        "限流放行"
+       ]
+      },
+      "bot": {
+       "t": "挡黄牛",
+       "any": [
+        "验证码",
+        "抽签"
+       ]
+      },
+      "twice": {
+       "t": "不重卖",
+       "any": [
+        "先锁再扣",
+        "逐个扣减"
+       ]
+      },
+      "fire": {
+       "t": "不连累",
+       "any": [
+        "单独机房",
+        "出事断开"
+       ]
+      }
+     }
+    }
+   },
+   "beats": [
+    {
+     "say": "看图嘛，顺着箭头走就行。点抢购，验身份，扣库存，抢到。",
+     "on": {
+      "^": "cam w",
+      "顺着箭头": [
+       "w.ghost 1",
+       "mark dot"
+      ],
+      "点抢购": "w.at 0.12",
+      "验身份": "w.at 1",
+      "扣库存": "w.at 2",
+      "抢到": "w.at 3"
+     }
+    },
+    {
+     "say": "再看这张。同一场抢购，也是方框，也是箭头。",
+     "on": {
+      "再看这张": [
+       "show t in 3",
+       "cam t"
+      ],
+      "方框": "mark t.root"
+     }
+    },
+    {
+     "say": "小点一进来就愣住了：先走哪边？",
+     "on": {
+      "一进来": "move dot t.root",
+      "先走哪边": "shake dot"
+     },
+     "hold": 0.6
+    },
+    {
+     "say": "每条都试一遍，还是走不通。",
+     "on": {
+      "每条都试": [
+       "move dot t.jam",
+       "move dot t.bot after 0.7",
+       "move dot t.twice after 1.4"
+      ],
+      "走不通": [
+       "move dot t.root",
+       "shake dot after 0.6"
+      ]
+     },
+     "hold": 0.8
+    },
+    {
+     "say": "图没画错。是两张图里的箭头，说的根本不是一回事。",
+     "on": {
+      "没画错": "cam w t in 1.4",
+      "两张图": "cam w t 1.12 in 4",
+      "箭头": "mark w",
+      "根本不是": "mark t"
+     }
+    }
+   ]
+  },
+  {
+   "title": "这种箭头是脚印",
+   "enter": "back 1",
+   "asks": "第一张图，怎么就走得那么顺？",
+   "beats": [
+    {
+     "say": "因为这些箭头，就是小点一步一步踩出来的脚印。",
+     "on": {
+      "^": [
+       "cam w",
+       "w.at 0 in 0.8"
+      ],
+      "一步一步": "w.at 1 in 1.6"
+     }
+    },
+    {
+     "say": "点了抢购，然后验身份，然后扣库存，然后抢到。",
+     "on": {
+      "点了抢购": "w.at 0 in 0.5",
+      "然后": [
+       "w.word 然后 in 3.4",
+       "w.at 1"
+      ],
+      "然后#2": "w.at 2",
+      "然后#3": "w.at 3"
+     }
+    },
+    {
+     "say": "它讲先后，颠倒一步就乱套。这叫流程图。",
+     "on": {
+      "颠倒一步": "w.at 1 in 0.9",
+      "乱套": "shake dot",
+      "流程图": [
+       "w.at 3 in 1.6",
+       "mark w under"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "title": "老板愁的不是先后",
+   "asks": "那第二张图，到底在说什么？",
+   "stage": {
+    "f": {
+     "is": "flow",
+     "at": [
+      50,
+      42
+     ],
+     "gates": {
+      "door": {
+       "t": "下单入口",
+       "cap": 24
+      }
+     },
+     "goods": 100,
+     "goodsName": "一百台手机",
+     "each": 350
+    },
+    "p1": {
+     "icon": "person",
+     "at": [
+      12,
+      122
+     ]
+    },
+    "ph": {
+     "icon": "phone",
+     "at": [
+      26,
+      122
+     ],
+     "tint": "key"
+    },
+    "p2": {
+     "icon": "person",
+     "at": [
+      40,
+      122
+     ]
+    },
+    "a1": {
+     "is": "link",
+     "from": "ph",
+     "to": "p1"
+    },
+    "a2": {
+     "is": "link",
+     "from": "ph",
+     "to": "p2"
+    },
+    "sv": {
+     "icon": "server",
+     "t": "抢购",
+     "at": [
+      64,
+      122
+     ]
+    },
+    "sh": {
+     "icon": "shop",
+     "t": "整个商城",
+     "at": [
+      84,
+      122
+     ]
+    },
+    "a3": {
+     "is": "link",
+     "from": "sv",
+     "to": "sh"
+    }
+   },
+   "beats": [
+    {
+     "say": "先看老板在愁什么。开抢那一秒，来了十万人。",
+     "on": {
+      "^": [
+       "cam f",
+       "f.bad 0.6"
+      ],
+      "开抢": "f.rate 95 in 0.4",
+      "十万人": "f.count 1"
+     }
+    },
+    {
+     "say": "入口就这么宽，人全堵在门外，系统先挤垮了。",
+     "on": {
+      "^": "f.rate 5 in 0.6",
+      "就这么宽": "f.door.cap 5",
+      "堵在门外": "cam f.crowd",
+      "挤垮": "shake cam"
+     }
+    },
+    {
+     "say": "疏通了也没用，货一眨眼就没了：红的全是黄牛的脚本。",
+     "on": {
+      "疏通了": [
+       "f.door.cap 46",
+       "cam f"
+      ],
+      "没了": [
+       "cam f.door f.goods 0.86",
+       "f.count 0"
+      ],
+      "红的": "mark f.goods"
+     }
+    },
+    {
+     "say": "还有，一台手机卖给了两个人。",
+     "on": {
+      "一台手机": [
+       "show ph",
+       "cam p1 ph p2"
+      ],
+      "两个人": "show p1 p2 a1 a2"
+     }
+    },
+    {
+     "say": "抢购一崩，整个商城跟着打不开。",
+     "on": {
+      "抢购": [
+       "show sv sh a3",
+       "cam sv sh"
+      ],
+      "一崩": [
+       "sv.tint bad",
+       "shake sv"
+      ],
+      "跟着": "a3.flow 1",
+      "打不开": [
+       "sh.tint bad",
+       "shake sh"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "title": "四个口子，少堵一个都白搭",
+   "asks": "先堵最要命的那个，够不够？",
+   "stage": {
+    "b": {
+     "is": "tank",
+     "at": [
+      50,
+      50
+     ],
+     "level": 0,
+     "holes": {
+      "jam": {
+       "t": "挤垮了",
+       "leak": 0,
+       "plugs": [
+        "排队取号",
+        "限流放行"
+       ]
+      },
+      "bot": {
+       "t": "黄牛扫光",
+       "leak": 0,
+       "plugs": [
+        "验证码",
+        "抽签"
+       ]
+      },
+      "twice": {
+       "t": "一货两卖",
+       "leak": 0,
+       "plugs": [
+        "先锁再扣",
+        "逐个扣减"
+       ]
+      },
+      "fire": {
+       "t": "连累商城",
+       "leak": 0,
+       "plugs": [
+        "单独机房",
+        "出事断开"
+       ]
+      }
+     }
+    }
+   },
+   "beats": [
+    {
+     "say": "把这场活动想成一桶水，水漏光，活动就砸了。",
+     "on": {
+      "一桶水": "b.level 1 in 1.6",
+      "漏光": "b.t 漏光就算砸"
+     }
+    },
+    {
+     "say": "刚才四样麻烦，就是桶底的四个口子。",
+     "on": {
+      "四样麻烦": [
+       "b.jam.leak 0.7",
+       "b.bot.leak 0.7 after 0.4",
+       "b.twice.leak 0.7 after 0.8",
+       "b.fire.leak 0.7 after 1.2"
+      ]
+     }
+    },
+    {
+     "say": "先堵最凶的，排队取号。再挡黄牛，再锁库存。",
+     "on": {
+      "先堵": "b.plugs 1",
+      "排队取号": "b.jam.plug 1",
+      "挡黄牛": "b.bot.plug 1",
+      "锁库存": "b.twice.plug 1"
+     }
+    },
+    {
+     "say": "堵了三个，只剩一个。你看水位，还在往下掉。",
+     "key": true,
+     "on": {
+      "只剩一个": "cam b.fire",
+      "水位": "cam b.body b.fire",
+      "往下掉": "mark b.water under"
+     },
+     "hold": 1.4
+    },
+    {
+     "say": "所以四个都得堵，少一个都白搭。先堵哪个，倒没关系。",
+     "on": {
+      "都得堵": "b.fire.plug 1",
+      "少一个": "b.twice.plug 0",
+      "白搭": "cam b",
+      "没关系": "b.twice.plug 2"
+     }
+    }
+   ]
+  },
+  {
+   "title": "谁能替谁",
+   "asks": "另外三个堵得特别牢，也补不上这一个？",
+   "stage": {
+    "s": {
+     "is": "tank",
+     "t": "总分",
+     "level": 0.3,
+     "taps": {
+      "yu": {
+       "t": "语文",
+       "flow": 0.3
+      },
+      "shu": {
+       "t": "数学",
+       "flow": 0.3
+      }
+     }
+    }
+   },
+   "beats": [
+    {
+     "say": "考试算总分，数学少几分，语文多几分，就补回来了。",
+     "on": {
+      "^": [
+       "b.level 0.8 after 1",
+       "b.fire.plug 0 after 1"
+      ],
+      "数学少": "s.shu.flow 0.06",
+      "语文多": "s.yu.flow 0.95",
+      "补回来": "mark s.water under"
+     }
+    },
+    {
+     "say": "口子可不行。三个堵得再死，水还是从剩下那个漏光。",
+     "on": {
+      "口子可不行": [
+       "cam b",
+       "b.fire.leak 3.4"
+      ],
+      "三个": "focus b.jam b.bot b.twice",
+      "剩下那个": [
+       "focus none",
+       "cam b.fire b.water"
+      ],
+      "漏光": "mark b.fire"
+     },
+     "hold": 1.6
+    },
+    {
+     "say": "塞子倒能互相替。不用排队取号，换成限流，照样堵得住。",
+     "on": {
+      "^": [
+       "cam b",
+       "b.fire.leak 0.7"
+      ],
+      "塞子": "b.fire.plug 1",
+      "不用排队取号": [
+       "cam b.jam b.bot",
+       "b.jam.plug 0"
+      ],
+      "换成限流": "b.jam.plug 2",
+      "照样": "mark b.jam.2"
+     },
+     "hold": 0.4
+    },
+    {
+     "say": "口子一个都不能少，塞子有一个就行。",
+     "on": {
+      "^": [
+       "cam b",
+       "b.level 1 in 2.4"
+      ],
+      "口子": "focus b.jam b.bot b.twice b.fire",
+      "塞子": "focus b.jam.1 b.jam.2 b.bot.1 b.bot.2 b.twice.1 b.twice.2 b.fire.1 b.fire.2",
+      "有一个": [
+       "b.bot.plug 2",
+       "b.twice.plug 1 after 0.4"
+      ]
+     },
+     "key": true,
+     "hold": 0.8
+    }
+   ]
+  },
+  {
+   "title": "把桶拿开，图就出来了",
+   "enter": "back 4",
+   "asks": "这跟第二张图，有什么关系？",
+   "stage": {
+    "t2": {
+     "is": "tree",
+     "at": [
+      50,
+      50
+     ],
+     "t": "活动不砸",
+     "all": {
+      "jam": {
+       "t": "别挤垮",
+       "any": [
+        "排队取号",
+        "限流放行"
+       ]
+      },
+      "bot": {
+       "t": "挡黄牛",
+       "any": [
+        "验证码",
+        "抽签"
+       ]
+      },
+      "twice": {
+       "t": "不重卖",
+       "any": [
+        "先锁再扣",
+        "逐个扣减"
+       ]
+      },
+      "fire": {
+       "t": "不连累",
+       "any": [
+        "单独机房",
+        "出事断开"
+       ]
+      }
+     }
+    }
+   },
+   "beats": [
+    {
+     "say": "把桶拿开，只留下谁撑着谁。",
+     "on": {
+      "拿开": [
+       "morph b t2 in 2.2",
+       "cam t2"
+      ]
+     },
+     "hold": 1
+    },
+    {
+     "say": "眼熟吧？就是刚才让小点发愣的那张。",
+     "on": {
+      "眼熟": [
+       "t2.plain 1",
+       "move dot t2.root"
+      ],
+      "发愣": "shake dot"
+     }
+    },
+    {
+     "say": "这回看懂了：是下面撑着上面。拿掉挡黄牛，灯就灭了。",
+     "on": {
+      "看懂了": [
+       "hide dot",
+       "t2.plain 0"
+      ],
+      "下面": "focus t2.jam t2.bot t2.twice t2.fire",
+      "上面": [
+       "focus none",
+       "mark t2.root"
+      ],
+      "拿掉": "t2.bot 0"
+     },
+     "hold": 0.7
+    },
+    {
+     "say": "放回来，只拿掉排队取号，限流还撑着，灯没灭。",
+     "on": {
+      "放回来": "t2.bot 1",
+      "只拿掉": "t2.jam.1 0",
+      "限流": "mark t2.jam.2",
+      "没灭": "mark t2.root"
+     },
+     "hold": 0.6
+    },
+    {
+     "say": "你来点点看，拿掉哪个，灯会灭。",
+     "try": "t2 点方框：拿掉，或放回去",
+     "on": {
+      "^": "t2.jam.1 1"
+     }
+    },
+    {
+     "say": "少一个就灭的，叫与。有一个就亮的，叫或。这种图，叫与或树。",
+     "on": {
+      "少一个": "t2.twice 0",
+      "叫与": "t2.names 0.5",
+      "有一个": [
+       "t2.twice 1",
+       "t2.bot.1 0"
+      ],
+      "叫或": "t2.names 1",
+      "这种图": [
+       "t2.bot.1 1",
+       "mark t2"
+      ]
+     }
+    },
+    {
+     "say": "它的箭头念要靠：活动不砸，要靠别挤垮，也要靠挡黄牛。",
+     "on": {
+      "它的箭头": "t2.names 0 in 0.4",
+      "要靠": "t2.word 要靠",
+      "要靠#2": "mark t2.jam",
+      "要靠#3": "mark t2.bot"
+     },
+     "key": true
+    }
+   ]
+  },
+  {
+   "title": "沿着脚印找口子",
+   "enter": "back 1",
+   "asks": "中间这四样，是怎么想出来的？",
+   "stage": {
+    "l1": {
+     "is": "link",
+     "from": "w.1",
+     "to": "t.jam"
+    },
+    "l2": {
+     "is": "link",
+     "from": "w.2",
+     "to": "t.bot"
+    },
+    "l3": {
+     "is": "link",
+     "from": "w.3",
+     "to": "t.twice"
+    },
+    "l4": {
+     "is": "link",
+     "from": "w.4",
+     "to": "t.fire"
+    }
+   },
+   "beats": [
+    {
+     "say": "回到第一张图，让小点再走一遍。走到哪儿会翻车，就记一笔。",
+     "on": {
+      "^": [
+       "t.plain 0",
+       "cam w t"
+      ],
+      "小点": [
+       "show dot",
+       "w.at 0 in 0.6"
+      ],
+      "走到哪儿": "cam w t 1.06 in 2.6",
+      "翻车": "shake dot"
+     }
+    },
+    {
+     "say": "点抢购，怕挤垮。验身份，怕混进黄牛。扣库存，怕卖重了。",
+     "on": {
+      "点抢购": "w.at 0.1",
+      "挤垮": [
+       "show l1",
+       "mark t.jam"
+      ],
+      "验身份": "w.at 1",
+      "黄牛": [
+       "show l2",
+       "mark t.bot"
+      ],
+      "扣库存": "w.at 2",
+      "卖重": [
+       "show l3",
+       "mark t.twice"
+      ]
+     }
+    },
+    {
+     "say": "走完了，再看看旁边：这条路一塌，会砸到谁？整个商城。",
+     "on": {
+      "走完了": "w.at 3",
+      "旁边": "focus w.4 t.fire",
+      "一塌": [
+       "focus none",
+       "shake w"
+      ],
+      "整个商城": [
+       "show l4",
+       "mark t.fire"
+      ]
+     },
+     "key": true,
+     "hold": 0.5
+    },
+    {
+     "say": "所以两张图不打架。先后那张用来找，要靠那张用来查，一样别漏。",
+     "on": {
+      "^": "cam w t",
+      "先后那张": [
+       "mark w",
+       "w.at 0 in 0.5"
+      ],
+      "用来找": "w.at 3 in 2",
+      "要靠那张": "mark t.root",
+      "一样别漏": "focus t.jam t.bot t.twice t.fire"
+     },
+     "hold": 0.8
+    }
+   ]
+  },
+  {
+   "title": "能被替的，往下放",
+   "enter": "back 4",
+   "asks": "要是又想到一样，该放哪一层？",
+   "stage": {
+    "t3": {
+     "is": "tree",
+     "at": [
+      50,
+      50
+     ],
+     "t": "活动不砸",
+     "all": {
+      "jam": {
+       "t": "别挤垮",
+       "any": [
+        "排队取号",
+        "限流放行"
+       ]
+      },
+      "bot": {
+       "t": "挡黄牛",
+       "any": [
+        "验证码",
+        "抽签"
+       ]
+      },
+      "twice": {
+       "t": "不重卖",
+       "any": [
+        "先锁再扣",
+        "逐个扣减"
+       ]
+      },
+      "fire": {
+       "t": "不连累",
+       "any": [
+        "单独机房",
+        "出事断开"
+       ]
+      },
+      "more": "加服务器"
+     }
+    },
+    "t4": {
+     "is": "tree",
+     "at": [
+      50,
+      50
+     ],
+     "t": "活动不砸",
+     "all": {
+      "jam": {
+       "t": "别挤垮",
+       "any": [
+        "排队取号",
+        "限流放行",
+        "加服务器"
+       ]
+      },
+      "bot": {
+       "t": "挡黄牛",
+       "any": [
+        "验证码",
+        "抽签"
+       ]
+      },
+      "twice": {
+       "t": "不重卖",
+       "any": [
+        "先锁再扣",
+        "逐个扣减"
+       ]
+      },
+      "fire": {
+       "t": "不连累",
+       "any": [
+        "单独机房",
+        "出事断开"
+       ]
+      }
+     }
+    }
+   },
+   "beats": [
+    {
+     "say": "有人说，还差一样：加服务器。它该放中间，还是放底下？",
+     "on": {
+      "还差一样": [
+       "t2.word \"\"",
+       "morph t2 t3 in 1.6"
+      ],
+      "加服务器": "mark t3.more in 7",
+      "放中间": "focus t3.jam t3.bot t3.twice t3.fire t3.more",
+      "放底下": "focus t3.more t3.jam.1 t3.jam.2 t3.bot.1 t3.bot.2 t3.twice.1 t3.twice.2 t3.fire.1 t3.fire.2",
+      "$": "focus none"
+     },
+     "ask": [
+      "放中间",
+      "放底下"
+     ],
+     "answer": 1
+    },
+    {
+     "say": "照中间这么画，拿掉它，灯就得灭。",
+     "on": {
+      "^": "cam t3",
+      "拿掉它": [
+       "t3.more 0",
+       "cam t3.root t3.more in 1.8"
+      ]
+     },
+     "hold": 0.5
+    },
+    {
+     "say": "可真会砸吗？不加机器，排着队放人，照样扛得住。",
+     "on": {
+      "真会砸": "mark t3.root",
+      "不加机器": "mark t3.more",
+      "排着队": [
+       "cam t3.jam t3.root in 1.6",
+       "mark t3.jam.1"
+      ]
+     },
+     "hold": 0.4
+    },
+    {
+     "say": "有谁能替它，它就是办法，往下放。谁都替不了的，才留在中间。",
+     "on": {
+      "^": "cam t3",
+      "替它": "focus t3.more t3.jam.1",
+      "往下放": [
+       "focus none",
+       "morph t3 t4 in 2"
+      ],
+      "谁都替不了": [
+       "focus t4.jam t4.bot t4.twice t4.fire",
+       "cam t4 1.1 in 2.4"
+      ]
+     },
+     "key": true,
+     "hold": 0.6
+    }
+   ]
+  },
+  {
+   "title": "口子没变，急的换了",
+   "enter": "down",
+   "asks": "中间这四样，得一样使劲吗？",
+   "stage": {
+    "b2": {
+     "is": "tank",
+     "at": [
+      50,
+      50
+     ],
+     "t": "抢手机",
+     "holes": {
+      "jam": {
+       "t": "挤垮了",
+       "leak": 0.6
+      },
+      "bot": {
+       "t": "黄牛扫光",
+       "leak": 0.6
+      },
+      "twice": {
+       "t": "一货两卖",
+       "leak": 0.6
+      },
+      "fire": {
+       "t": "连累商城",
+       "leak": 0.6
+      }
+     }
+    }
+   },
+   "beats": [
+    {
+     "say": "看抢的是什么。抢纸巾，没人倒卖，可人山人海，先挤垮。",
+     "on": {
+      "抢纸巾": [
+       "b2.t 抢纸巾",
+       "b2.level 1 in 0.8"
+      ],
+      "没人倒卖": "b2.bot.leak 0.1",
+      "先挤垮": "b2.jam.leak 2.6"
+     }
+    },
+    {
+     "say": "换成原价茅台，反过来，黄牛那个口子，漏得像水龙头。",
+     "key": true,
+     "on": {
+      "原价茅台": [
+       "b2.t 抢原价茅台",
+       "b2.level 1 in 0.8",
+       "cam b2"
+      ],
+      "反过来": "b2.jam.leak 0.8",
+      "黄牛那个": "b2.bot.leak 2.8"
+     }
+    },
+    {
+     "say": "四个还是都得堵，只是力气先给漏得最凶的。",
+     "on": {
+      "^": "b2.level 1 in 0.8",
+      "都得堵": "focus b2.jam b2.bot b2.twice b2.fire",
+      "力气": "cam b2.bot b2.water",
+      "漏得最凶": "b2.bot.plug 1"
+     },
+     "hold": 0.6
+    },
+    {
+     "say": "所以图不用重画。先看中间这层谁最急，再去挑底下的办法。",
+     "on": {
+      "图不用重画": "cam t4",
+      "中间这层": "focus t4.jam t4.bot t4.twice t4.fire",
+      "最急": [
+       "focus t4.bot",
+       "cam t4.root t4.bot t4.bot.2 in 2"
+      ],
+      "底下的办法": "focus t4.bot t4.bot.1 t4.bot.2"
+     },
+     "hold": 0.6
+    }
+   ]
+  },
+  {
+   "title": "换你来认",
+   "asks": "再碰上一张新图，怎么认？",
+   "stage": {
+    "w7": {
+     "is": "walk",
+     "dir": "down",
+     "runner": "dot",
+     "at": [
+      30,
+      50
+     ],
+     "steps": [
+      "买菜",
+      "洗菜",
+      "下锅",
+      "开吃"
+     ]
+    },
+    "dot": {
+     "icon": "dot",
+     "tint": "key",
+     "size": 0.9
+    },
+    "h": {
+     "is": "tree",
+     "at": [
+      70,
+      50
+     ],
+     "size": 1.36,
+     "lag": 0.7,
+     "plain": 1,
+     "t": "吃上火锅",
+     "all": {
+      "fire": {
+       "t": "有火",
+       "all": {
+        "stove": {
+         "t": "电磁炉",
+         "all": {
+          "power": "插座有电"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "beats": [
+    {
+     "say": "今晚吃火锅，手边两张图，长得一模一样。",
+     "on": {
+      "吃火锅": "w7.at 3 in 2.4",
+      "两张图": "show h in 1.8"
+     }
+    },
+    {
+     "say": "右边这张，箭头该念哪个字？",
+     "on": {
+      "右边": [
+       "move dot h.root in 1",
+       "mark h.root after 0.6"
+      ],
+      "哪个字": [
+       "cam w7 h 1.1 in 7",
+       "shake dot after 2.6"
+      ]
+     },
+     "ask": [
+      "然后",
+      "要靠"
+     ],
+     "answer": 1,
+     "for": 6
+    },
+    {
+     "say": "念一遍就知道。吃上火锅，然后有火？不通。吃上火锅，要靠有火，通了。",
+     "on": {
+      "^": "cam h",
+      "然后": [
+       "h.word 然后",
+       "move dot h.fire in 0.8"
+      ],
+      "不通": [
+       "shake dot",
+       "move dot h.root in 0.7 after 0.6"
+      ],
+      "要靠": [
+       "h.word 要靠",
+       "w7.at 3 in 1.4"
+      ],
+      "通了": "h.plain 0"
+     }
+    },
+    {
+     "say": "那停电了呢？从底下往上，一个接一个全灭。",
+     "on": {
+      "停电": [
+       "h.fire.stove.power 0",
+       "cam h.fire.stove.power h.fire.stove in 0.9"
+      ],
+      "从底下": "cam h.root h.fire in 2.2"
+     },
+     "hold": 0.6
+    },
+    {
+     "say": "左边那张念然后：最后没吃成，菜也已经买了。",
+     "on": {
+      "左边": "cam w7 h",
+      "然后": "w7.word 然后",
+      "没吃成": [
+       "mark w7.4 cross",
+       "shake dot"
+      ],
+      "菜也已经": "w7.at 0 in 1.6",
+      "买了": "mark w7.1"
+     },
+     "hold": 0.6
+    },
+    {
+     "say": "所以看到箭头，别急着顺着走。先给它配个字：是然后，还是要靠？",
+     "on": {
+      "^": "h.fire.stove.power 1",
+      "别急着": "cam w7 h 1.08 in 4",
+      "然后": "w7.at 3 in 2",
+      "要靠": "mark h under"
+     },
+     "key": true,
+     "hold": 1.4
+    }
+   ]
+  }
+ ],
+ "recap": {
+  "道理": "箭头只是一根线，意思要你自己配：换着字念一遍，念得通的那个就是。念“要靠”的图，再问一句谁能替谁。谁都替不了的，是非过不可的坎；能互相替的，是办法。",
+  "要记住的词": [
+   "流程图：箭头念“然后”。前面做完的，后面出事也不会倒回去",
+   "与 AND：缺一个就灭，别的做得再好也补不上，和谁先谁后无关",
+   "或 OR：有一个就亮，剩下的是备用办法"
+  ],
+  "看完就放下的例子": "抢手机、漏水桶、吃火锅。真碰上的图可以一层套一层，不一定刚好三层；箭头也不止这两种，还有“导致”“属于”，照样先配字再读"
+ }
+}/*剧本结束*/;
+/* 引擎按顺序取，前一个取不到就换下一个。都取不到，也把讲稿和提问留给读者，不给一张白屏。 */
+(function next(urls) {
+  if (!urls.length) return fallback();
+  const s = document.createElement("script"); let done = 0;
+  const fail = () => { if (!done++) { s.remove(); next(urls.slice(1)); } }, timer = setTimeout(fail, 9000);
+  s.src = urls[0]; s.onerror = () => { clearTimeout(timer); fail(); };
+  s.onload = () => { clearTimeout(timer); if (!done++) LE.play(LESSON); };
+  document.head.append(s);
+})([
+  "https://cdn.jsdelivr.net/gh/pixelwu/live-explainer@v2.0.0/dist/live-explainer.js",
+  "https://fastly.jsdelivr.net/gh/pixelwu/live-explainer@v2.0.0/dist/live-explainer.js",
+  "https://pixelwu.github.io/live-explainer/dist/live-explainer.js"
+]);
+function fallback() {
+  const say = b => (typeof b === "string" ? b : b.say || ""), h = (t, x) => { const e = document.createElement(t); e.textContent = x; document.body.append(e); return e; };
+  document.body.style.cssText = "max-width:38em;margin:8vh auto;padding:0 6vw;font:18px/1.8 system-ui,sans-serif;color:#2A251F;background:#FCF9F2";
+  h("h1", LESSON.title); h("p", "这个页面取不到动画引擎，先看文字。想看动画：点下面复制剧本，贴到 pixelwu.github.io/live-explainer/play.html");
+  h("button", "复制剧本").onclick = e => navigator.clipboard.writeText(JSON.stringify(LESSON)).then(() => (e.target.textContent = "已复制"));
+  LESSON.scenes.forEach(s => { h("h2", s.asks || s.title); (s.beats || []).forEach(b => h("p", say(b))); });
+}
+</script>
+</body>
+</html>

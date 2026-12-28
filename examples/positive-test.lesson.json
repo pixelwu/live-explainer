@@ -1,0 +1,89 @@
+{
+  "title": "检查结果是阳性，真得病的可能有多大？",
+  "one": "先问一百个人里本来有几个，再看这一个结果。",
+  "terms": ["基本比率"],
+  "poster": "一共十个",
+  "scenes": [
+    {
+      "title": "十个阳性，九个虚惊",
+      "asks": "机器那么准，查出阳性不就是得病了吗？",
+      "stage": {
+        "d": { "is": "dots", "groups": {
+          "sick": { "t": "真得病", "n": 1, "tint": "bad" },
+          "alarm": { "t": "虚惊一场", "n": 9, "tint": "key" },
+          "well": { "t": "没事", "n": 90 } } }
+      },
+      "beats": [
+        { "say": "一百个人来做检查。这种病少见，真得的只有一个。", "on": { "^": "show d in 2.6", "只有一个": ["d.sick.show 1 in 0.4", "cam d.sick in 2.4"] } },
+        { "say": "机器很准，把他查出来了。", "on": { "查出来": "mark d.sick" } },
+        { "say": "可剩下九十九个没病的，它偶尔也看走眼，冤枉了九个。", "on": { "九十九个": "cam d in 2.6", "冤枉了九个": "d.alarm.show 1 in 2" } },
+        { "say": "拿到阳性的，一共十个。随便叫一个过来，真得病的可能有多大？", "on": { "一共十个": "mark d.sick d.alarm in 9", "随便叫一个": "cam d 1.2 in 4" }, "ask": ["九成", "一半", "一成"], "answer": 2 },
+        { "say": "把这十个请出来看：真得病的，还是只有一个。", "on": { "请出来": ["d.split 1", "d.well.on 0.15", "cam d.sick d.alarm"], "只有一个": "mark d.sick" }, "key": true, "hold": 0.8 }
+      ]
+    },
+    {
+      "title": "错得少，架不住人多", "enter": "same",
+      "asks": "机器明明很准，怎么会冤枉这么多人？",
+      "beats": [
+        { "say": "它是真的准。有病的，一个没漏；没病的，十个里看错不到一个。", "on": { "^": ["d.split 0", "d.well.on 1", "cam d"], "一个没漏": "mark d.sick", "没病的": "focus d.well d.alarm", "看错": "focus d.alarm" } },
+        { "say": "可没病的有九十九个。错得再少，摊到这么多人头上，也凑出了九个。", "on": { "九十九个": ["focus d.well d.alarm", "cam d 1.12 in 2.4"], "摊到": "cam d in 2.4", "凑出了九个": ["focus none", "mark d.alarm"] } },
+        { "say": "真病的才一个，就被这九个淹没了。", "on": { "才一个": "focus d.sick", "这九个": ["focus d.sick d.alarm", "d.split 1", "d.well.on 0.15", "cam d.sick d.alarm in 1.8"] }, "hold": 0.6 },
+        { "say": "有病的，都查得出来。可查出来的，不见得有病。这是两回事。", "on": { "有病的": ["focus d.sick", "cam d.sick in 2"], "可查出来的": ["focus d.sick d.alarm", "cam d.sick d.alarm in 2"], "不见得": "mark d.alarm", "两回事": "focus none" }, "key": true, "hold": 0.6 }
+      ]
+    },
+    {
+      "title": "没白查，机会大了十倍",
+      "asks": "那查出阳性，不是白查了吗？",
+      "stage": {
+        "r": { "is": "dots", "groups": {
+          "sick": { "t": "真得病", "n": 1, "tint": "bad" },
+          "again": { "t": "又被冤枉", "n": 1, "tint": "key" },
+          "clear": { "t": "这回没事", "n": 8 } } }
+      },
+      "beats": [
+        { "say": "没白查。进门的时候，一百个里才有一个；查过一遍，十个里就有一个。", "on": { "^": ["d.split 0", "d.well.on 1", "cam d in 1"], "才有一个": "mark d.sick", "查过一遍": ["d.split 1", "d.well.on 0.15", "cam d.sick d.alarm in 2.6"], "就有一个": "mark d.sick" } },
+        { "say": "想更有把握，就让这十个人，换个办法再查一遍。", "on": { "这十个人": ["show r in 1.4", "cam r"], "换个办法": "cam r 1.2 in 2.4" } },
+        { "say": "有病的照样查得出来。虚惊的九个，又刷掉八个。", "on": { "照样查得出来": ["r.sick.show 1", "mark r.sick"], "虚惊的": ["cam r in 1.6", "r.again.show 1", "r.split 1"], "刷掉八个": "r.clear.on 0.15" } },
+        { "say": "只剩两个阳性，一个是真的。从一成，变成了一半。", "on": { "两个阳性": "cam r.sick r.again in 2.2", "一个是真的": "mark r.sick", "变成了一半": "mark r.sick r.again under" }, "key": true, "hold": 0.6 }
+      ]
+    },
+    {
+      "title": "机器没换，换一批人",
+      "asks": "有没有查一次，就该当真的时候？",
+      "stage": {
+        "e": { "is": "dots", "groups": {
+          "sick": { "t": "真得病", "n": 50, "tint": "bad" },
+          "alarm": { "t": "虚惊一场", "n": 5, "tint": "key" },
+          "well": { "t": "没事", "n": 45 } } }
+      },
+      "beats": [
+        { "say": "有。还是这台机器，换一批人：都有症状，一百个里五十个真得病。", "on": { "换一批人": "show e in 2", "五十个": "e.sick.show 1 in 1.2" } },
+        { "say": "没病的五十个里，它照旧冤枉将近一成，算五个。", "on": { "没病的": "cam e 1.15", "冤枉": "e.alarm.show 1", "五个": "mark e.alarm" } },
+        { "say": "再把阳性请出来：这回，绝大多数都是真的。", "on": { "请出来": ["e.split 1", "e.well.on 0.15"], "绝大多数": "cam e.sick e.alarm" } },
+        { "say": "机器没变，变的是来的人里，本来有几个得病。这个数，叫基本比率。", "on": { "机器没变": ["d.split 0", "r.split 0", "e.split 0", "d.well.on 1", "r.clear.on 1", "e.well.on 1"], "来的人": ["d.alarm.show 0", "r.again.show 0", "e.alarm.show 0", "cam d r e in 2.6"], "几个得病": "mark d.sick r.sick", "基本比率": "mark d r e under" }, "key": true },
+        { "say": "刚才再查一遍管用，也是它在变：一百个里一个，变成了十个里一个。", "on": { "^": "cam d r in 2", "一百个里": "mark d.sick", "变成了": "cam r in 1.8", "十个里一个": "mark r.sick" } }
+      ]
+    },
+    {
+      "title": "换到商场门口",
+      "asks": "不看病的时候，这个用得上吗？",
+      "stage": {
+        "g": { "is": "dots", "groups": {
+          "thief": { "t": "真小偷", "n": 1, "tint": "bad" },
+          "oops": { "t": "误响", "n": 6, "tint": "key" },
+          "calm": { "t": "没响", "n": 93 } } }
+      },
+      "beats": [
+        { "say": "商场门口走过一百个客人，警报响了七回。", "on": { "走过": "show g in 2.4", "响了七回": "mark g.thief g.oops in 12" } },
+        { "say": "拦下来的这七个，多半是小偷吗？", "on": { "这七个": "cam g 1.15 in 3" }, "ask": ["多半是", "多半不是"], "answer": 1 },
+        { "say": "小偷本来就没几个，响的大多是误会。", "on": { "没几个": "g.thief.show 1", "响的": ["g.oops.show 1", "g.split 1", "g.calm.on 0.15", "cam g.thief g.oops in 2.4"] }, "hold": 1.2 },
+        { "say": "所以，先问一百个人里本来有几个，再看这一个结果。", "on": { "先问": ["g.split 0", "g.calm.on 1", "cam g"], "本来有几个": "mark g.thief", "这一个结果": "mark g.oops" }, "key": true, "hold": 1.4 }
+      ]
+    }
+  ],
+  "recap": {
+    "道理": "一个结果可不可信，不光看机器准不准，还要看来的人里本来有几个。本来就少，再准的机器，喊出来的也多半是虚惊。",
+    "要记住的词": "基本比率：检查之前，一百个里本来有几个。漏了它，就会把虚惊当真；记着它，也不会把阳性当废纸，它让机会大了十倍",
+    "看完就放下的例子": "看病、商场警报"
+  }
+}

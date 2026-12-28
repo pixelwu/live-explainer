@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>贴上剧本就能放</title>
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#FCF9F2;color:#2A251F;font-family:"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif}
+  form{width:min(760px,88vw);display:grid;gap:18px;padding:6vh 0}
+  h1{font-size:clamp(28px,4.4vw,46px);line-height:1.25;margin:0;text-wrap:balance}
+  textarea{height:min(46vh,420px);padding:16px;border:2.5px solid #2A251F;border-radius:14px;background:#FFFDF8;font:15px/1.6 ui-monospace,Menlo,monospace;color:inherit;resize:vertical}
+  textarea:focus-visible,button:focus-visible{outline:3px solid #E8800C;outline-offset:3px}
+  button{justify-self:start;padding:.55em 1.3em;border:2.5px solid #2A251F;border-radius:14px;background:#E8800C;color:#2A251F;font:700 19px inherit;font-family:inherit;box-shadow:3px 5px 0 rgba(84,62,26,.16);cursor:pointer}
+  p{margin:0;color:#786F60;line-height:1.7}#err{color:#B22E1B;font-weight:600;white-space:pre-wrap}
+</style></head>
+<body>
+<form><h1>贴上剧本，点播放</h1><textarea spellcheck="false" aria-label="剧本" placeholder='{ "title": "…", "scenes": [ … ] }'></textarea><button>播放</button><p id="err" role="alert"></p><p>也可以把 .lesson.json 文件拖进来。剧本只在这个页面里用，不会上传。</p></form>
+<script src="dist/live-explainer.js"></script>
+<script>
+const $ = s => document.querySelector(s), box = $("textarea");
+/* AI 常见的手误顺手修掉：外面包了代码框、写了注释、多了逗号 */
+const read = s => { s = s.replace(/^\s*```\w*\n?|```\s*$/g, "").trim(); try { return JSON.parse(s); } catch (e) { return JSON.parse(s.replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m, q) => q || "").replace(/("(?:\\.|[^"\\])*")|,(\s*[}\]])/g, (m, q, e) => q || e)); } };
+const start = s => { try { const L = read(s); if (!L.scenes) throw new Error("里面没有 scenes"); $("form").remove(); document.body.style.display = "block"; LE.play(L); } catch (e) { $("#err").textContent = "剧本读不懂：" + e.message; } };
+$("form").onsubmit = e => { e.preventDefault(); start(box.value); };
+addEventListener("dragover", e => e.preventDefault()); addEventListener("drop", async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) { box.value = await f.text(); start(box.value); } });
+const src = (location.hash.match(/src=([^&]+)/) || [])[1]; if (src) fetch(decodeURIComponent(src)).then(r => r.text()).then(start).catch(e => ($("#err").textContent = "没取到剧本：" + e.message));
+</script>
+</body>
+</html>
