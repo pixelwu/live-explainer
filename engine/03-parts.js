@@ -1,4 +1,4 @@
-/* Live Explainer v2 · 3/7 积木
+/* Live Explainer v2 · 3/8 积木
  * 每块积木是一台可调的小机器：剧本只拧旋钮，水怎么漏、人怎么挤、灯为什么灭，由模型自己算。
  *
  * 写一块新积木 = LE.part("名字", { … })，必须有的只有两样：
@@ -6,13 +6,14 @@
  *   draw(q, o, t, a, env)  纯函数，只许看 t。a 是出场进度 0→1，要画成“长出来”，不是淡入。q 是画笔，见 02-pen.js
  * 要模拟的：
  *   prepare(o, film)       整段过程先算好存进 o.sim，draw 只查表。这样拖到哪一秒都对
- *   moving(o, t)           此刻是不是真有事在发生。体检靠它判断画面停没停
+ *   moving(o, t)           此刻是不是还在动
  * 让别人够得着的：
  *   box(o, 部位, t)        某个部位此刻的盒子：镜头、圈注、连线、变形全问它
  *   span(o, t)             整体此刻的盒子（会变大变小的才需要）
  *   spots(o)               有哪些部位，写错名字时用来提示；旋钮里带点的（jam.leak）会自动算进去
  *   touch(o) + poke(o, 部位, t)  哪些部位能点，点了拧哪个旋钮，返回 { prop, to }
  *   tell(o, t)             用一句话说出此刻的样子，“问 AI”会带上
+ * 会自己演的积木只在“字面上真有这回事”时用（真在排队、真有水位、真有曲线），剧本里要用 means 说清画面上每样东西代表什么
  * 小开关：z 前后层次 · grow 出场几秒 · pace 旋钮的自然快慢 · ease 旋钮的缓动 · seat 东西能站在它顶上
  *         loose 不占地方 · world 直接用世界坐标 · ride 有人骑着它走 · ring 自己画圈注 · keys 变形时逐个部位对上 */
 (function (G) {
@@ -612,13 +613,14 @@
         if (live && al > 0.01) near.push([x, y, e.bad, al * pa]);
       }
       near.sort((m, n) => m[1] - n[1]);
+      /* 坏的画成什么，剧本用 badWho 说了才换；没说就只变红 */
       for (const [x, y, bad, al] of near)
-        env.sprite(q, bad ? "bot" : who, x, y, bad ? "bad" : o.tint === "ink" ? "ink" : o.tint, al);
+        env.sprite(q, (bad && o.spec.badWho) || who, x, y, bad ? "bad" : o.tint === "ink" ? "ink" : o.tint, al);
       const cn = V(o, "count", t);
       if (cn > 0) {
         const n = S.outside(t) * (o.spec.each || 1),
           s = n >= 1e4 ? (n / 1e4).toFixed(1) + " 万" : String(Math.round(n));
-        q.tag(`${o.spec.countName || "门外"} ${s} 人`, gs[0].x - 235, -h / 2 - 30, {
+        q.tag(`${o.spec.countName || "还在等"} ${s}${o.spec.unit || ""}`, gs[0].x - 235, -h / 2 - 30, {
           c: n > 100 * (o.spec.each || 1) ? "bad" : "ink",
           p: cn,
           s: 32,
@@ -1390,7 +1392,7 @@
           p = clamp(a * 1.5 - (li / g.lanes.length) * 0.5),
           mid = b => g.top + l.y + (b.row + 0.5) * g.RH;
         c.save();
-        c.globalAlpha *= env.lit(l.k);
+        c.globalAlpha *= Math.max(env.lit(l.k), ...l.bars.map(b => env.lit(l.k + "." + b.k))); // 点亮其中一段，这一行不跟着退
         q.text(l.t, g.x0 - 26, g.top + l.y + (l.rows * g.RH) / 2, { s: 34, al: "right", p });
         for (const b of l.bars) {
           const [s, z] = P.at[b.k];

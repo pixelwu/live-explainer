@@ -1,8 +1,9 @@
-/* Live Explainer v2 · 2/7 画笔
+/* Live Explainer v2 · 2/8 画笔
  * 纸面、墨线、少量颜色。颜色按意思取名，不按色相取名：一种颜色在全片只说一件事。
  *   key  橙  现在该看的、正在走的      flow 蓝  在流动的东西（水、流量、钱）
  *   bad  红  出问题                    ok   绿  成立、堵住、通过
- *   ink  墨  其余一切                  mute 灰  退到后面的 */
+ *   ink  墨  其余一切                  mute 灰  退到后面的
+ *   lead 铅笔 线稿上还没讲到的：线细、没底色，形状和名字都看得见。q.lead = 1 时，画什么都是铅笔 */
 (function (G) {
   "use strict";
   const LE = G.LE,
@@ -17,12 +18,13 @@
       card: "#FFFDF8",
       ink: "#2A251F",
       mute: "#8D8474",
+      lead: "#AFA592",
       key: "#E8800C",
       flow: "#2F80C4",
       bad: "#D5402B",
       ok: "#1D8A60",
       soft: { ink: "#EFE8DA", mute: "#F1ECE1", key: "#FCE3BE", flow: "#CFE5F6", bad: "#F9D5CD", ok: "#CBEBDC" },
-      word: { ink: "#2A251F", mute: "#786F60", key: "#A25400", flow: "#1D5C94", bad: "#B22E1B", ok: "#126846" },
+      word: { ink: "#2A251F", mute: "#786F60", lead: "#85796A", key: "#A25400", flow: "#1D5C94", bad: "#B22E1B", ok: "#126846" },
     },
     night: {
       bg0: "#1D2130",
@@ -32,12 +34,13 @@
       card: "#262B3C",
       ink: "#F0EBDF",
       mute: "#8F96AA",
+      lead: "#5B6379",
       key: "#FFAA3B",
       flow: "#5DAEF2",
       bad: "#FF6F59",
       ok: "#4FD09A",
       soft: { ink: "#333A4F", mute: "#2A3042", key: "#4F3B1C", flow: "#20405C", bad: "#552A27", ok: "#1E4A3B" },
-      word: { ink: "#F0EBDF", mute: "#A6ADC0", key: "#FFBE66", flow: "#8AC6F8", bad: "#FF9380", ok: "#7BE0B6" },
+      word: { ink: "#F0EBDF", mute: "#A6ADC0", lead: "#8D95AB", key: "#FFBE66", flow: "#8AC6F8", bad: "#FF9380", ok: "#7BE0B6" },
     },
   };
   LE.font = '"PingFang SC","Noto Sans SC","Noto Sans CJK SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif';
@@ -59,7 +62,8 @@
     constructor(ctx, theme) {
       this.c = ctx;
       this.th = theme;
-      this.seed = 1;
+      this.lead = 0;
+      this.dash = null;
     }
     col(r, kind) {
       const th = this.th;
@@ -150,6 +154,11 @@
     /* 墨线：p 是画到几成 */
     line(pts, { c = "ink", w = 5, p = 1, close = false, seed = 1, rough = 1.3, dash = null, a = 1 } = {}) {
       if (p <= 0 || pts.length < 2) return;
+      if (this.lead) {
+        c = "lead";
+        w = Math.max(2.4, w * 0.52);
+        dash = dash || this.dash;
+      }
       const g = this.c,
         q = close ? pts.concat([pts[0]]) : pts;
       const r = rough
@@ -193,8 +202,8 @@
       g.stroke();
       g.restore();
     }
-    fill(pts, { c = "card", a = 1, dx = 0, dy = 0 } = {}) {
-      if (a <= 0) return;
+    fill(pts, { c = "card", a = 1, dx = 0, dy = 0, any = false } = {}) {
+      if (a <= 0 || (this.lead && !any)) return;
       const g = this.c;
       g.save();
       g.globalAlpha *= a;
@@ -206,13 +215,13 @@
       g.restore();
     }
     /* 一块有厚度的东西：影子 → 底色 → 墨线。出场时线先走完，颜色再涌上来 */
-    solid(pts, { fill = "card", c = "ink", w = 5, p = 1, seed = 1, dash = null, shade = 7, a = 1 } = {}) {
+    solid(pts, { fill = "card", c = "ink", w = 5, p = 1, seed = 1, dash = null, shade = 7, a = 1, rough } = {}) {
       if (p <= 0) return;
       if (pts.length < 12) pts = Pen.poly(pts);
       const f = clamp((p - 0.45) / 0.45);
       if (shade && f > 0) this.fill(pts, { c: this.th.shade, a: f * a, dx: shade * 0.6, dy: shade });
       if (fill) this.fill(pts, { c: fill, a: f * a });
-      this.line(pts, { c, w, p: clamp(p / 0.7), close: true, seed, dash, a });
+      this.line(pts, { c, w, p: clamp(p / 0.7), close: true, seed, dash, a, rough });
     }
     text(
       s,
@@ -222,6 +231,10 @@
     ) {
       s = String(s == null ? "" : s);
       if (!s || p <= 0 || a <= 0) return;
+      if (this.lead) {
+        c = "lead";
+        wt = Math.min(wt, 600);
+      }
       const g = this.c,
         lines = max ? LE.wrap(s, size, max) : s.split("\n");
       g.save();
@@ -288,7 +301,11 @@
         q = pts[Math.max(0, n - 2)],
         an = Math.atan2(b[1] - q[1], b[0] - q[0]);
       const f = d => [b[0] - s * Math.cos(an + d), b[1] - s * Math.sin(an + d)];
-      this.fill([b, f(0.46), [b[0] - s * 0.68 * Math.cos(an), b[1] - s * 0.68 * Math.sin(an)], f(-0.46)], { c, a });
+      this.fill([b, f(0.46), [b[0] - s * 0.68 * Math.cos(an), b[1] - s * 0.68 * Math.sin(an)], f(-0.46)], {
+        c: this.lead ? "lead" : c,
+        a,
+        any: true,
+      });
     }
     arrow(pts, o = {}) {
       const p = o.p == null ? 1 : o.p;
@@ -305,10 +322,11 @@
       const e = q[q.length - 1],
         d = q[q.length - 2],
         l = Math.hypot(e[0] - d[0], e[1] - d[1]) || 1,
-        back = Math.min(l * 0.9, 9),
+        size = (o.hs || 20) * (this.lead ? 0.8 : 1),
+        back = Math.min(l * 0.9, size * 0.45),
         tail = q.slice(0, -1).concat([[e[0] - ((e[0] - d[0]) / l) * back, e[1] - ((e[1] - d[1]) / l) * back]]);
       this.line(tail, Object.assign({}, o, { p: 1 }));
-      if (o.head !== false) this.head(q, { c: o.c || "ink", s: o.hs || 20 });
+      if (o.head !== false) this.head(q, { c: o.c || "ink", s: size });
     }
     glow(x, y, r, c, a = 1) {
       if (a <= 0) return;
@@ -340,6 +358,38 @@
       q.solid(O(0, 0, 30), { fill: q.col(c), c: "ink", w: 5, p, shade: 0 });
       q.fill(O(-9, -5, 3.6), { c: "ink", a: p });
       q.fill(O(9, -5, 3.6), { c: "ink", a: p });
+    },
+    factory: (q, c, p) => {
+      q.solid([[-46, 42], [-46, -4], [-22, -20], [-22, -4], [2, -20], [2, -4], [16, -4], [18, -44], [34, -44], [36, 42]], { fill: q.col(c, "soft"), p });
+      for (const x of [-32, -10, 12]) q.solid(R(x, 18, 12, 14, 2), { p, shade: 0, w: 4 });
+    },
+    truck: (q, c, p) => {
+      q.solid([[14, -14], [32, -14], [46, 6], [46, 26], [14, 26]], { p });
+      q.solid(R(-17, -2, 62, 56, 5), { fill: q.col(c, "soft"), p });
+      for (const x of [-28, 28]) q.solid(O(x, 29, 11), { p, shade: 0 });
+    },
+    crowd: (q, c, p) => {
+      for (const [x, y, z] of [[-27, -6, 0.72], [27, -6, 0.72], [0, 8, 0.86]]) {
+        q.solid([[-25, 42], [-23, 12], [-12, -2], [12, -2], [23, 12], [25, 42]].map(m => [x + m[0] * z, y + m[1] * z]), { fill: q.col(c, "soft"), p, shade: 0 });
+        q.solid(O(x, y - 23 * z, 18 * z), { p, shade: 0 });
+      }
+    },
+    horn: (q, c, p) => {
+      q.line([[-20, 10], [-12, 38]], { w: 9, p });
+      q.solid([[-34, -12], [-12, -12], [24, -36], [24, 34], [-12, 12], [-34, 12]], { fill: q.col(c, "soft"), p });
+      for (const [a, b] of [[[34, -18], [46, -26]], [[37, -1], [50, -1]], [[34, 16], [46, 24]]]) q.line([a, b], { c, w: 5, p });
+    },
+    chart: (q, c, p) => {
+      [[-26, 22, 28], [0, 8, 56], [26, -5, 82]].forEach(([x, y, h]) => q.solid(R(x, y, 19, h, 3), { fill: q.col(c, "soft"), p, shade: 0 }));
+      q.line([[-46, 38], [46, 38]], { p });
+    },
+    flag: (q, c, p) => {
+      q.solid([[-26, -40], [36, -34], [20, -17], [36, 0], [-26, -4]], { fill: q.col(c, "soft"), p });
+      q.line([[-27, -44], [-27, 44]], { w: 7, p });
+    },
+    bag: (q, c, p) => {
+      q.solid(R(0, 12, 70, 62, 7), { fill: q.col(c, "soft"), p });
+      q.line([[-17, -8], [-16, -36], [0, -44], [16, -36], [17, -8]], { p });
     },
     person: (q, c, p) => {
       q.solid(

@@ -1,20 +1,12 @@
-/* Live Explainer v2 · 5/7 舞台和镜头
- * 一个世界、一台摄影机。换幕不清场，是镜头走过去；镜头看的是“东西”，不是坐标，所以换屏幕尺寸也不会拍歪。 */
+/* Live Explainer v2 · 6/8 舞台和镜头
+ * 一个世界、一台摄影机。每张台子只有一个取景框，在上面讲多久，镜头就停多久；换台子，它才走过去一次。 */
 (function (G) {
   "use strict";
   const LE = G.LE,
     { clamp, lerp, ease, step, Pen } = LE;
 
   /* ───────── 镜头 ───────── */
-  const fit = (b, asp, c) => {
-    const part = c.refs && c.refs.some(r => r.includes(".")),
-      pad = part ? 1.34 : 1.13; // 拍一个部位，要留出周围，不然看不出它长在哪
-    return [
-      b.x,
-      b.y,
-      (b.raw ? Math.max(b.w, b.h * asp) : Math.max(b.w * pad, b.h * pad * asp, (part ? 780 : 640) * c.k)) / c.zoom,
-    ];
-  };
+  const fit = (b, asp) => [b.x, b.y, Math.max(b.w, b.h * asp)];
   /* 远距离移动时先拉高、再过去、再落下（van Wijk 的平滑缩放），看的人不会丢了方向 */
   function fly(p, q) {
     const R = 1.35,
@@ -44,26 +36,27 @@
       },
     };
   }
-  /* 到位以后也不钉死，一点点往里推 */
-  const creep = (v, dt, calm) => (calm ? v : [v[0], v[1], v[2] * (1 - 0.05 * (1 - Math.exp(-Math.max(0, dt) / 6)))]);
   LE.view = function (film, t, asp, calm) {
     const C = film.cam;
     let i = C.length - 1;
     while (i > 0 && C[i].a > t) i--;
     const see = (i, t) => {
       const c = C[i],
-        b = typeof c.box === "function" ? c.box(t) : c.box;
-      if (!b) return i ? see(i - 1, t) : [0, 0, LE.W];
-      const goal = fit(b, asp, c);
-      if (!i) return creep(goal, t - c.a, calm);
-      if (t - c.a > 4) return creep(goal, t - c.a - 1.2, calm);
-      const from = see(i - 1, c.a),
-        f = fly(from, goal),
-        dur = c.dur || clamp(f.S * 0.66, 0.7, 2.5),
-        u = (t - c.a) / dur;
-      return u >= 1 ? creep(goal, t - c.a - dur, calm) : f.at(ease.io(clamp(u)));
+        goal = fit(c.box, asp),
+        u = c.dur ? (t - c.a) / c.dur : 1;
+      if (!i || u >= 1 || calm) return goal;
+      return fly(see(i - 1, c.a), goal).at(ease.io(clamp(u)));
     };
     return see(i, t);
+  };
+  /* 镜头此刻停在哪张台子上；正在路上的，给出 0 到 1 的“在路上”程度 */
+  LE.where = function (film, t) {
+    const C = film.cam;
+    let i = C.length - 1;
+    while (i > 0 && C[i].a > t) i--;
+    let go = 0;
+    for (const c of C) if (c.dur) go = Math.max(go, Math.min(step(c.a - 0.05, c.a + 0.25, t), 1 - step(c.a + c.dur, c.a + c.dur + 0.35, t)));
+    return { place: C[i].at, go: C[i].at ? go : 1 };
   };
 
   /* ───────── 聚光：没被照到的退暗，不消失 ───────── */
@@ -80,12 +73,12 @@
         if (a !== id) continue;
         if (!k || !key || key === k || (key.startsWith(k + ".") && !(f.flat && f.flat.has(id)))) return 1;
       }
-      return 0.2;
+      return 0.4; // 照样看得清，只是退到后面
     };
     return lerp(i ? want(F[i - 1]) : 1, want(F[i]), step(0, 0.45, t - F[i].t));
   };
 
-  /* 镜头没在拍、只从画面边上露出一角的东西，让它淡掉：一次只看一样 */
+  /* 别的台子上的东西，只从画面边上露出一角的，让它淡掉 */
   const peek = (b, v, fw, fh) => {
     const ox = Math.min(b.x + b.w / 2, v[0] + fw) - Math.max(b.x - b.w / 2, v[0] - fw),
       oy = Math.min(b.y + b.h / 2, v[1] + fh) - Math.max(b.y - b.h / 2, v[1] - fh);
@@ -131,15 +124,6 @@
       this.sp.set(key, c);
       return c;
     }
-    aim(film, t) {
-      const C = film.cam;
-      let i = C.length - 1;
-      while (i > 0 && C[i].a > t) i--;
-      const s = new Set();
-      for (const c of [C[i], t - C[i].a < 1.2 ? C[i - 1] : null])
-        if (c && c.refs) c.refs.forEach(r => s.add(r.split(".")[0]));
-      return s;
-    }
     render(film, t) {
       const g = this.g,
         q = this.pen,
@@ -163,27 +147,32 @@
       this.paper(v, s, cx, cy);
       const halfW = Math.max(cx, this.w - cx) / s,
         halfH = Math.max(cy, this.h - cy) / s;
-      const list = film.order.slice().sort((a, b) => a.z - b.z),
-        aim = this.aim(film, t),
+      const list = film.order
+          .map(o => ({ o, z: o.z, over: false }))
+          .concat(film.order.filter(o => o.part.over).map(o => ({ o, z: o.z - (o.part.z || 0) + o.part.overZ, over: true })))
+          .sort((a, b) => a.z - b.z),
+        now = LE.where(film, t),
         fw = sf.w / s / 2,
         fh = sf.h / s / 2;
-      for (const o of list) {
+      for (const { o, over } of list) {
         const m = o.morph && t >= o.morph.t && t < o.morph.t + o.morph.dur ? o.morph : null;
         let a = o.tr.appear.at(t);
         if (a <= 0) continue;
         const p = o.pos.at(t),
           k = o.k * o.tr.scale.at(t),
-          b = LE.box(film, o.id, t);
+          b = o.part.reach && o.path ? o.part.reach(o) : LE.box(film, o.id, t);
         if (
           b &&
           (Math.abs(b.x - v[0]) > halfW + b.w / 2 + 160 * o.k || Math.abs(b.y - v[1]) > halfH + b.h / 2 + 160 * o.k)
         )
           continue;
-        let al = LE.lit(film, o.id, null, t);
-        if (b && !aim.has(o.id)) al *= peek(b, v, fw, fh);
+        let al = o.sk && o.tr.ink ? 1 : LE.lit(film, o.id, null, t);
+        if (b && o.scene.place !== now.place && now.go < 1) al *= lerp(o.is === "wire" && o.scene.place.deep <= now.place.deep ? 0 : peek(b, v, fw, fh), 1, now.go); // 钻进来以后，外面的线只剩半截，不如不画
+        if (al <= 0.004) continue;
         const env = {
           film,
           t,
+          z: (k * film.fw) / v[2], // 这样东西此刻在屏上有多大：1 是平时，钻进去看就好几倍
           lit: key => LE.lit(film, o.id, key, t),
           mf: null,
           sprite: (q, who, x, y, tint, a) => {
@@ -238,7 +227,7 @@
           } else g.translate(p[0] + sx * k, p[1]);
           g.scale(k, k);
         }
-        o.part.draw(q, o, t, a, env);
+        o.part[over ? "over" : "draw"](q, o, t, a, env);
         g.restore();
       }
       g.save();

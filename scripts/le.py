@@ -226,7 +226,8 @@ def main():
     if o.cmd == "check" and info.get("outline"):  # 连着念一遍：像一个人在一路追问，就对了
         log("一路问下来：")
         for n, s in enumerate(info["outline"], 1):
-            log(f"  {n} {s['asks']}　{s['beats']} 句" + (f"，用 {' '.join(s['parts'])}" if s["parts"] else "") + (f"，给出名字：{'、'.join(s['terms'])}" if s["terms"] else ""))
+            k = s.get("sketch")
+            log(f"  {n} {s['asks']}　{s['beats']} 句，镜头{s['camera']}" + (f"，图上 {k['nodes']} 样东西、{k['lines']} 条线" if k else "") + (f"，用 {' '.join(s['parts'])}" if s["parts"] else "") + (f"，给出名字：{'、'.join(s['terms'])}" if s["terms"] else ""))
     for i in info.get("issues", []):
         log(("✗ " if i["lv"] == "error" else "· ") + i["at"] + "：" + i["msg"])
     errs = [i for i in info.get("issues", []) if i["lv"] == "error"]
@@ -248,7 +249,7 @@ def main():
         out.write_text(html(lesson, pack), encoding="utf-8")
         if o.open:
             subprocess.run(["open" if sys.platform == "darwin" else "xdg-open", str(out)], check=False)
-    print(json.dumps({"ok": not errs, "out": str(out), "bytes": out.stat().st_size, "seconds": info.get("seconds"), "still": info.get("still"), "voiced": bool(pack), "unvoiced": len(bad), "checked": bool(info), "issues": info.get("issues", [])}, ensure_ascii=False))
+    print(json.dumps({"ok": not errs, "out": str(out), "bytes": out.stat().st_size, "seconds": info.get("seconds"), "moves": info.get("moves"), "voiced": bool(pack), "unvoiced": len(bad), "checked": bool(info), "issues": info.get("issues", [])}, ensure_ascii=False))
     if o.strict and errs:
         sys.exit(2)
 

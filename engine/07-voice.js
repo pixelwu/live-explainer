@@ -1,4 +1,4 @@
-/* Live Explainer v2 · 6/7 声音适配层
+/* Live Explainer v2 · 7/8 声音适配层
  * 声音只向内核交两样东西：
  *   ① 一张时刻表   Map<台词原文, { dur, words?:[[第几秒,多长,"词"]…], gaps?:[[静音起,静音止]…], pcm? }>
  *   ② 一个会走的钟 { kind, play(), pause(), seek(t), now(), rate(x) }

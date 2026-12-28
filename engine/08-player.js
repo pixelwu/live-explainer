@@ -1,4 +1,4 @@
-/* Live Explainer v2 · 7/7 播放器
+/* Live Explainer v2 · 8/8 播放器
  * 一句 LE.play(剧本, { voice }) 就能放。界面全由这里生成，所以网页端只要引擎加剧本，不需要别的 HTML。
  * 放的时候只剩画面、字幕和一条细进度；动一下鼠标，控件才出来。 */
 (function (G) {
@@ -23,8 +23,10 @@
 .le button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .le button:focus-visible,.le [tabindex]:focus-visible{outline:3px solid ${th.key};outline-offset:3px;border-radius:8px}
 .le-cv{position:absolute;inset:0;width:100%;height:100%;display:block}
-.le-asks{position:absolute;left:clamp(16px,3.4vw,52px);top:clamp(14px,3vw,38px);max-width:min(76vw,760px);font-size:clamp(17px,2vw,27px);font-weight:700;line-height:1.4;padding:.42em .8em .46em;border-radius:4px 18px 18px 18px;background:${th.card};border:2.5px solid ${th.ink};box-shadow:3px 5px 0 ${th.shade};opacity:0;pointer-events:none}
-.le-sub{position:absolute;left:6%;right:6%;bottom:78px;min-height:2.9em;display:flex;align-items:center;justify-content:center;text-align:center;font-size:clamp(18px,2.15vw,29px);font-weight:650;line-height:1.42;pointer-events:none;text-shadow:0 0 5px ${th.bg0},0 0 5px ${th.bg0},0 0 9px ${th.bg0},0 0 14px ${th.bg0}}
+.le-asks{position:absolute;left:clamp(14px,2.5vw,40px);right:clamp(14px,2.5vw,40px);top:0;height:var(--band);display:flex;align-items:center;gap:.6em;font-size:clamp(14px,1.45vw,21px);font-weight:700;white-space:nowrap;opacity:0;pointer-events:none}
+.le-asks i{font-style:normal;font-size:.86em;padding:.14em .62em .18em;border-radius:7px;background:${th.soft.ink};color:${th.word.mute};flex:none}
+.le-asks span{overflow:hidden;text-overflow:ellipsis}
+.le-sub{position:absolute;left:6%;right:6%;bottom:72px;min-height:1.5em;display:flex;align-items:center;justify-content:center;text-align:center;font-size:clamp(18px,2.15vw,29px);font-weight:650;line-height:1.42;pointer-events:none;text-shadow:0 0 5px ${th.bg0},0 0 5px ${th.bg0},0 0 9px ${th.bg0},0 0 14px ${th.bg0}}
 .le-sub span{text-wrap:balance}
 .le-sub b{font-weight:800;color:var(--c);background:linear-gradient(var(--c),var(--c)) 0 96%/0 3px no-repeat;transition:background-size .32s}
 .le-sub b.on{background-size:100% 3px}
@@ -43,11 +45,14 @@
 .le-tip{position:absolute;bottom:64px;transform:translateX(-50%);padding:6px 6px 7px;border-radius:12px;background:${th.card};border:2px solid ${th.ink};text-align:center;font-size:13px;font-weight:650;pointer-events:none;box-shadow:3px 5px 0 ${th.shade}}
 .le-tip canvas{display:block;border-radius:7px;margin-bottom:5px}
 .le-sub.up{bottom:122px;min-height:0}
+@media (min-width:900px){.le .le-sub.up{bottom:72px;left:2%;right:51%;min-height:1.5em;justify-content:flex-end;text-align:right}.le .le-ask.side{left:51%;right:2%;gap:10px;justify-content:flex-start;padding:0}.le .le-ask.side button{font-size:clamp(15px,1.4vw,21px);padding:.4em .9em .44em}}
 .le.clean .le-sub{bottom:22px}.le.clean .le-sub.up{bottom:78px}.le.clean .le-ask{bottom:20px}
+@media (min-width:900px){.le.clean .le-sub.up{bottom:22px}}
 .le-ask{position:absolute;left:0;right:0;bottom:66px;display:flex;gap:14px;justify-content:center;align-items:center;flex-wrap:wrap;padding:0 20px}
 .le-ask button{padding:.42em 1.15em .46em;border-radius:13px;background:${th.card};border:2.5px solid ${th.ink};font-size:clamp(16px,1.6vw,21px);font-weight:700;box-shadow:3px 4px 0 ${th.shade};transition:transform .12s}
 .le-ask button:hover{transform:translateY(-3px)}
 .le-ask button.yes{background:${th.soft.ok};border-color:${th.ok}}.le-ask button.no{background:${th.soft.bad};border-color:${th.bad}}
+.le-ask em{font-style:normal;font-size:clamp(15px,1.5vw,20px);font-weight:650}.le-ask em i{display:inline-block;width:.8em;height:.8em;border-radius:50%;margin:0 .4em 0 1em;border:2px solid ${th.ink};vertical-align:-.05em}
 .le-ask span{padding:.4em .9em;border-radius:12px;background:${th.soft.key};font-size:clamp(15px,1.6vw,20px);font-weight:700;color:${th.word.key}}
 .le-ring{width:34px;height:34px;transform:rotate(-90deg)}
 .le .le-veil{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:clamp(16px,2.4vw,28px);align-items:flex-start;text-align:left;width:100%;padding:0 50% 6vh clamp(24px,5.4vw,96px);transition:opacity .42s}
@@ -60,20 +65,23 @@
 .le-over{position:absolute;inset:0;overflow:auto;background:${th.bg0};padding:clamp(16px,3.2vw,48px)}
 .le-over h2{font-size:clamp(20px,2.4vw,32px);font-weight:850;margin-bottom:.7em;display:flex;justify-content:space-between;gap:16px;align-items:baseline}
 .le-over h2 button{font-size:16px;font-weight:700;padding:6px 12px;border-radius:9px;border:2px solid ${th.ink};white-space:nowrap}
-.le-gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(270px,46%),1fr));gap:clamp(10px,1.4vw,20px)}
+.le-gr{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(min(270px,46%),1fr));gap:clamp(10px,1.4vw,20px)}
 .le-cd{text-align:left;padding:0!important}.le-cd canvas{width:100%;display:block;border:2.5px solid ${th.ink};border-radius:12px}
 .le-cd:hover canvas{border-color:${th.key}}.le-cd strong{display:block;margin-top:8px;font-size:16px}.le-cd span{font-size:14px;color:${th.word.mute}}
 .le-keep{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:18px clamp(20px,3vw,44px);margin-top:28px;padding-top:22px;border-top:2.5px solid ${th.ink}}
 .le-keep h3{font-size:15px;color:${th.word.key};margin-bottom:7px}.le-keep p{font-size:17px;line-height:1.62;margin-bottom:5px}
 .le-toast{position:absolute;left:50%;top:26px;transform:translateX(-50%);padding:10px 18px;border-radius:12px;background:${th.ink};color:${th.bg0};font-size:15px;font-weight:650;max-width:86vw;text-align:center}
 .le [hidden]{display:none!important}
-@media (max-width:640px){.le-sub{bottom:72px;left:4%;right:4%}.le-row .hide-s{display:none}}
+@media (max-width:1100px){.le-ask{gap:8px 10px;padding:0 10px}.le-ask button{padding:.3em .85em .34em}}
+@media (max-width:640px){.le-sub{left:4%;right:4%;min-height:2.9em}.le-row .hide-s{display:none}}
 @media (prefers-reduced-motion:reduce){.le *{transition:none!important}}`;
 
   /* 这个词说的是画面里哪样东西，就用那样东西的颜色；墨色的东西不上色，免得满屏都是重点 */
   const tone = (film, a) => {
-    if (a.verb === "cam" || a.verb === "focus" || a.verb === "hide") return null;
-    if (a.verb === "mark") return "key";
+    if (a.verb === "hide" || a.args?.[0] === "none") return null;
+    if (a.verb === "cut") return "bad";
+    if (a.verb === "fix") return "ok";
+    if (a.verb === "mark" || LE.verbs[a.verb]) return a.hue || "key";
     const r = LE.find(film, a.verb === "set" ? a.id : a.args[a.verb === "morph" ? 1 : 0]);
     if (!r) return null;
     if (a.verb === "set") {
@@ -135,8 +143,13 @@
         return m ? +m[1] : null;
       };
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const upright = () => {
+      if (has("sheet")) return false; // 审片图一格格都是横的，跟窗口高矮没关系
+      const b = opt.mount ? opt.mount.getBoundingClientRect() : { width: innerWidth, height: innerHeight };
+      return b.height > b.width * 1.12;
+    };
     let map = null,
-      film = LE.compile(lesson, null),
+      film = LE.compile(lesson, null, { tall: upright() }),
       clock = null,
       voice = null;
     const th =
@@ -187,14 +200,19 @@
     };
     let room = null,
       still = null; // 开场剧照停在第几秒；开始播放后为空
+    /* 疑问一直写在最上面，字幕在最下面，中间整块都是画面：谁冒出来、谁收起来，画面都不挪 */
     const resize = () => {
       const w = root.clientWidth,
         h = root.clientHeight,
-        foot = ui.hidden ? Math.min(98, h * 0.17) : Math.min(150, h * 0.24),
+        two = w <= 640 ? 38 : 0, // 窄屏上字幕会折成两行
+        foot = ui.hidden ? Math.min(74 + two, h * 0.17) : Math.min(122 + two, h * 0.26),
+        band = clamp(h * 0.06, 34, 56),
         tall = h > w;
+      if (film.tall !== upright()) return remap(map);
+      root.style.setProperty("--band", band + "px");
       const safe =
         still == null
-          ? { x: w * 0.025, y: h * 0.03, w: w * 0.95, h: h * 0.97 - foot }
+          ? { x: w * 0.02, y: band, w: w * 0.96, h: h - band - foot }
           : tall
             ? { x: w * 0.06, y: h * 0.5, w: w * 0.88, h: h * 0.36 }
             : { x: w * 0.5, y: h * 0.13, w: w * 0.46, h: h * 0.7 };
@@ -231,27 +249,21 @@
       if (tamper && (t < tamper.a || t > tamper.b)) restore();
       const { beat: b, scene: s } = film.now(t),
         d = t - s.t0;
-      const show = veil.hidden && !asks.hidden && s.asks ? Math.min(step(0.1, 0.6, d), 1 - step(3.2, 3.9, d)) : 0,
-        cut = show * Math.min(66, stage.h * 0.09);
-      /* 疑问冒出来，画面往下让一让；停下来猜的按钮冒出来，画面往上让一让 */
-      const pr = film.beats[b.i - 1],
-        wait = Math.max(
-          b.think ? step(b.t1 - 0.1, b.t1 + 0.5, t) : 0,
-          pr && pr.think ? 1 - step(pr.t2, pr.t2 + 0.5, t) : 0,
-        ),
-        lift = wait * Math.min(54, stage.h * 0.075);
-      stage.safe = Object.assign({}, room, { y: room.y + cut, h: room.h - cut - lift });
       stage.render(film, t);
+      const next = film.scenes[s.i + 1],
+        line = q => (q ? (q.place.name || "") + "|" + (q.asks || q.title) : ""),
+        show = veil.hidden ? Math.min(step(0, 0.5, d), line(next) === line(s) || !next ? 1 : 1 - step(s.t1 - 0.3, s.t1, t)) : 0;
       if (asks._s !== s) {
         asks._s = s;
-        asks.textContent = s.asks;
+        asks.innerHTML = (s.place.name ? `<i>${esc(s.place.name)}</i>` : "") + `<span>${esc(s.asks || s.title)}</span>`;
       }
       asks.style.opacity = show;
-      asks.style.transform = `translateY(${(1 - show) * -10}px)`;
       const ln = LE.lines(b);
       let i = ln.length - 1;
       while (i > 0 && b.at(ln[i][0]) - 0.1 > t) i--;
-      const key = veil.hidden && ln[i] ? b.i + ":" + i : "";
+      /* 讲完停着看整张的时候，字幕收起来 */
+      const quiet = t > b.t2 + 0.12 || t < b.t0 - 0.2 || film.hand,
+        key = veil.hidden && ln[i] && !quiet ? b.i + ":" + i : "";
       if (key !== lastSub) {
         lastSub = key;
         sub.innerHTML = "";
@@ -284,9 +296,12 @@
       prompt(b);
     }
     function prompt(b) {
+      if (film.hand) return;
       const inside = veil.hidden && b.think && t >= b.t1 + 0.15 && t < b.t2 - 0.02;
       sub.classList.toggle("up", !!inside);
+      ask.classList.toggle("side", !!inside);
       if (!inside) {
+        sub.style.bottom = "";
         if (!ask.hidden && ask._b) ask.hidden = true;
         ask._b = null;
         cv.style.cursor = "";
@@ -312,7 +327,7 @@
           });
         else {
           const h = document.createElement("span");
-          h.textContent = String(S.try).replace(/^\S+\s*/, "") || "点一点画面试试";
+          h.textContent = b.hint;
           const k = document.createElement("button");
           k.textContent = "继续";
           k.onclick = () => go(b.t2 + 0.01, true);
@@ -326,9 +341,65 @@
         ask.append(r);
         ask._r = r.lastChild;
       }
+      sub.style.bottom = root.clientWidth < 900 ? 74 + ask.offsetHeight + "px" : ""; // 窄屏上，问题摞在选项上面
       const gone = tamper && tamper.held ? (performance.now() - tamper.last) / PATIENCE : (t - b.t1) / (b.t2 - b.t1);
       ask._r.setAttribute("stroke-dashoffset", 88 * clamp(gone));
     }
+    /* —— 自己动手看关系：点哪样东西，从哪来、通向哪就亮起来；拿掉它，看谁跟着断 —— */
+    const under = (x, y) => {
+      const { scene: s } = film.now(t),
+        V = stage.v;
+      return s.sk && V && over.hidden && veil.hidden ? LE.sketch.pick(film, s.sk, V.x + (x - V.cx) / V.s, V.y + (y - V.cy) / V.s, t) : null;
+    };
+    function touch(x, y) {
+      const o = under(x, y);
+      if (!o) return false;
+      if (on) pause();
+      const sk = o.sk,
+        was = film.hand && film.hand.sk === sk ? film.hand : null,
+        gone = was ? was.gone : new Set([...sk.N, ...sk.W].filter(x => x.tr.gone && x.tr.gone.at(t) > 0.5).map(x => x.id));
+      film.hand = { sk, id: o.id, rel: LE.sketch.kin(sk, o.id), gone, dead: LE.sketch.fall(sk, gone, t), u: was ? was.u : 0, to: 1 };
+      board();
+      return true;
+    }
+    function board() {
+      const h = film.hand,
+        name = id => film.objs.get(id).tr.t && film.objs.get(id).tr.t.at(t),
+        cut = h.gone.has(h.id),
+        hurt = h.sk.N.filter(o => h.dead.has(o.id) && !h.gone.has(o.id)).map(o => name(o.id)),
+        has = way => [...h.rel.values()].includes(way),
+        need = h.sk.W.some(w => w.spec.kind === "need"),
+        few = L => L.slice(0, 4).join("、") + (L.length > 4 ? ` 等 ${L.length} 样` : "");
+      ask._b = null;
+      ask.hidden = false;
+      ask.classList.remove("side");
+      ask.innerHTML = cut
+        ? `<em>拿掉“${esc(name(h.id))}”，${hurt.length ? "跟着断的有：" + esc(few(hurt)) : "别的都还在"}</em>`
+        : `<em>${esc(name(h.id))}${has("up") ? `<i style="background:${th.flow}"></i>${need ? "它靠的" : "通到它的"}` : ""}${has("down") ? `<i style="background:${th.key}"></i>${need ? "靠它的" : "它通向的"}` : ""}</em>`;
+      const btn = (s, fn) => {
+        const k = document.createElement("button");
+        k.textContent = s;
+        k.onclick = fn;
+        ask.append(k);
+      };
+      btn(cut ? "放回去" : "拿掉它", () => {
+        cut ? h.gone.delete(h.id) : h.gone.add(h.id);
+        h.dead = LE.sketch.fall(h.sk, h.gone, t);
+        board();
+        draw();
+      });
+      btn("继续讲", () => {
+        const { beat: b } = film.now(t);
+        b.src.try && t >= b.t1 && t < b.t2 ? go(b.t2 + 0.01, true) : play();
+      });
+    }
+    const letGo = () => {
+      if (!film.hand) return;
+      film.hand = null;
+      ask.hidden = true;
+      lastSub = "";
+    };
+
     /* 上手试：点一下就改模型的旋钮；这段时间一过，剧本把一切放回原位。
      * 正动着手的人不催：时间到了先停住等他，这么多毫秒没再点，或者他点了“继续”，才接着讲 */
     const PATIENCE = 6000;
@@ -362,6 +433,7 @@
       wake();
     };
     async function play() {
+      letGo();
       if (tamper && tamper.held) return go(tamper.b + 0.01, true);
       if (!clock) await tune();
       raise();
@@ -390,6 +462,7 @@
       mark();
     }
     function go(x, keep) {
+      letGo();
       t = clamp(x, 0, film.total);
       if (clock) clock.seek(t);
       veil.hidden = true;
@@ -425,22 +498,32 @@
       $(".le-sd").hidden = !map && !voice && !mute;
       return clock;
     }
-    const remap = m => {
-      const r = t / film.total;
+    /* 配音到了，或者屏幕横竖换了，整部重排一遍，停在原来那一句 */
+    function remap(m) {
+      const b = film.now(t).beat,
+        u = b ? (t - b.t0) / (b.t2 - b.t0) : 0;
+      letGo();
+      if (on) pause();
       map = m;
       tune.blob = null;
-      film = LE.compile(lesson, map);
-      t = r * film.total;
+      film = LE.compile(lesson, map, { tall: upright() });
+      if (b && t > 0) t = clamp(film.beats[b.i].t0 + u * (film.beats[b.i].t2 - film.beats[b.i].t0), 0, film.total);
+      if (still != null) still = posterAt();
       clock = null;
       layTrack();
       layVeil();
       lastSub = "";
       G.__LE__ = api();
-      draw();
-    };
+      stage.w ? resize() : draw();
+    }
 
     function loop() {
       requestAnimationFrame(loop);
+      const H = film.hand;
+      if (H && H.u < 1) {
+        H.u = Math.min(1, H.u + 0.09);
+        draw();
+      }
       const idle = tamper && performance.now() - tamper.last;
       if (tamper && tamper.held && !drag) return idle > PATIENCE ? go(tamper.b + 0.01, true) : prompt(film.now(t).beat);
       if (!on || drag) return;
@@ -469,15 +552,16 @@
       s.calm = true;
       s.size(w, h, Math.min(2, devicePixelRatio || 1), { x: w * 0.03, y: h * 0.04, w: w * 0.94, h: h * 0.92 });
       /* 回看用的总览不打聚光：聚光是讲到那句时提醒往哪儿看的，静下来看，要整张都清楚 */
-      s.render(Object.assign({}, film, { focus: [{ t: -1, refs: null }] }), x);
+      s.render(Object.assign({}, film, { focus: [{ t: -1, refs: null }], hand: null }), x);
     };
-    /* 没指定剧照，就用第一幕收尾那一刻：问题刚摆出来，答案还没给 */
+    /* 没指定剧照：线稿用第一句说完那一刻，整张刚摆出来；别的用第一幕收尾，问题摆出来了，答案还没给 */
     const posterAt = () => {
       const p = lesson.poster,
         b = typeof p === "string" && film.beats.find(b => b.text.includes(p));
-      return b ? b.t1 : typeof p === "number" ? clamp(p, 0, film.total) : film.scenes[0] ? film.scenes[0].t1 - 0.4 : 0;
+      return b ? b.t1 : typeof p === "number" ? clamp(p, 0, film.total) : film.beats[0] && film.scenes[0].sk ? film.beats[0].t1 - 0.05 : film.scenes[0] ? film.scenes[0].t1 - 0.4 : 0;
     };
     const keyT = s => {
+      if (s.sk) return s.t1 - 0.05; // 线稿：讲完停着的那一刻，整张都在
       const b = s.beats.find(b => b.src.key) || s.beats[s.beats.length - 1];
       return b ? LE.rest(film, b) : s.t1;
     };
@@ -499,8 +583,9 @@
           go(s.t0 + 0.02, true);
         };
         g.append(c);
-        k.style.aspectRatio = "16/9";
-        thumb(k, 420, 236, keyT(s));
+        const [cw, ch] = film.tall ? [320, 460] : [420, 236]; // 竖屏上摆的是竖版线稿，格子也竖过来
+        k.style.aspectRatio = `${cw}/${ch}`;
+        thumb(k, cw, ch, keyT(s));
         k.style.width = "100%";
         k.style.height = "auto";
       });
@@ -532,8 +617,10 @@
           .map(x => x.text)
           .join(""),
         seen = film.order
-          .filter(o => o.tr.appear.at(t) > 0.5 && o.scene.place === s.place)
+          .filter(o => o.tr.appear.at(t) > 0.5 && o.scene.place === s.place && !(o.sk && o.tr.ink))
           .map(o => (o.part.tell ? o.part.tell(o, t) : o.spec.t || o.id))
+          .concat(s.sk ? LE.sketch.words(s.sk, t) : [])
+          .filter(Boolean)
           .join("、");
       const m = `我在看《${film.title}》，停在 ${mmss(t)}，这一幕在回答“${s.asks || s.title}”。\n刚讲到：“${said}”\n画面上有：${seen}。\n我没想通的是：`;
       try {
@@ -569,12 +656,21 @@
     };
     cv.onclick = e => {
       if (poke(e.clientX, e.clientY)) return draw();
+      if (touch(e.clientX, e.clientY)) return;
+      if (film.hand) {
+        letGo();
+        return draw();
+      }
       on ? pause() : play();
+      if (!on && film.now(t).scene.sk && !touch.told) {
+        touch.told = true;
+        say("停住了。点一样东西，看它从哪来、通向哪");
+      }
     };
     root.addEventListener("pointermove", e => {
       wake();
-      if (ask._b && ask._b.src.try)
-        cv.style.cursor = stage.hit(film, e.clientX, e.clientY, t, ask._b.tryId) ? "pointer" : "";
+      const knob = ask._b && ask._b.tryId && stage.hit(film, e.clientX, e.clientY, t, ask._b.tryId);
+      cv.style.cursor = knob || (over.hidden && under(e.clientX, e.clientY)) ? "pointer" : "";
     });
     const at = e => {
       const r = tr.getBoundingClientRect();
@@ -629,7 +725,13 @@
       } else if (k === "arrowleft") hop(-1);
       else if (k === "arrowright") hop(1);
       else if (k === "o") overview(over.hidden);
-      else if (k === "escape") overview(false);
+      else if (k === "escape") {
+        if (film.hand) {
+          letGo();
+          draw();
+        }
+        overview(false);
+      }
       else if (k === "c") copy();
       else if (k === "f")
         document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen && root.requestFullscreen();
@@ -641,7 +743,9 @@
     /* —— 起步 —— */
     const api = () => ({
       film,
+      touch,
       seek: x => {
+        letGo();
         t = clamp(+x || 0, 0, film.total);
         clock && clock.seek(t);
         veil.hidden = true;
@@ -729,11 +833,8 @@
     return G.__LE__;
   };
 
-  /* 一句话说完、画面落定的那一刻。每幕最后一句要再早一点：镜头会提前动身去下一幕 */
-  LE.rest = (film, b) => {
-    const list = film.scenes[b.si].beats;
-    return Math.max(b.t0, b.t2 - b.think - (b === list[list.length - 1] ? 0.4 : 0.12));
-  };
+  /* 一句话说完、画面落定的那一刻 */
+  LE.rest = (film, b) => Math.max(b.t0, b.t2 - b.think - 0.3);
 
   /* 一张图看完整课：每句一格，配上台词和体检结果。给人审片，也给能看图的 AI 自查。 */
   LE.sheet = function (film, root, th) {
@@ -745,7 +846,7 @@
     const g = el("le-gr");
     g.style.gridTemplateColumns = "repeat(4,1fr)";
     const err = film.issues.length;
-    box.innerHTML = `<h2><span>${esc(film.title)}：${film.beats.length} 句，${mmss(film.total)}，画面停着的时间占 ${(film.still.ratio * 100).toFixed(0)}%，${err} 条提醒</span></h2>`;
+    box.innerHTML = `<h2><span>${esc(film.title)}<br>${film.beats.length} 句，${mmss(film.total)}，镜头换了 ${film.camera.moves} 次图，${err} 条提醒</span></h2>`;
     film.beats.forEach(b => {
       const c = el("le-cd"),
         k = document.createElement("canvas");
