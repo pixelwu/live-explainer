@@ -1,0 +1,246 @@
+/* ==========================================================================
+ * Live Explainer — Motion & Cue States
+ * --------------------------------------------------------------------------
+ * Every reveal / spotlight / accent / strike / flow is a pure function of
+ * CSS state classes set by the beat engine, so scrubbing is always exact.
+ * Philosophy: things the student should look at get brighter, lift a little
+ * and receive the light pool; everything else steps back but stays legible.
+ * ========================================================================== */
+
+/* ---- Base element states ---- */
+.sk-el {
+  transition:
+    opacity var(--dur-med) var(--ease-out),
+    transform var(--dur-med) var(--ease-out);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.sk-el.is-hidden {
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+}
+
+.sk-el.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Bands & dividers enter without travel (they are the room, not the actors) */
+.sk-band.is-hidden,
+.sk-divider.is-hidden {
+  transform: none;
+}
+
+/* ---- Spotlight tiers ---- */
+.sk-el.is-visible.is-dim {
+  opacity: var(--dim-opacity);
+  transition:
+    opacity var(--dur-slow) var(--ease-out),
+    transform var(--dur-med) var(--ease-out);
+}
+
+.sk-band.is-visible.is-band-dim {
+  opacity: var(--band-dim-opacity);
+  transition: opacity var(--dur-slow) var(--ease-out);
+}
+
+.sk-spotlight {
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: 0 0;
+  transition:
+    transform var(--dur-slow) var(--ease-in-out),
+    opacity var(--dur-med) var(--ease-out);
+  pointer-events: none;
+}
+
+.sk-spotlight.is-on {
+  opacity: 1;
+}
+
+.sk-spot-stop-0 { stop-color: var(--svg-spot-core); }
+.sk-spot-stop-1 { stop-color: var(--svg-spot-mid); }
+.sk-spot-stop-2 { stop-color: rgba(255, 255, 255, 0); }
+
+/* ---- Paint transitions ---- */
+.sk-node-box,
+.sk-band-box,
+.sk-edge-path,
+.sk-node-title,
+.sk-node-sub,
+.sk-band-label,
+.sk-meter-label,
+.sk-meter-value,
+.sk-arrow-head {
+  transition:
+    fill var(--dur-med) var(--ease-out),
+    stroke var(--dur-med) var(--ease-out),
+    stroke-width var(--dur-fast) var(--ease-out),
+    opacity var(--dur-med) var(--ease-out);
+}
+
+/* Focus: brighter outline + a quiet lift */
+.sk-node.is-focus .sk-node-box {
+  stroke: var(--svg-node-focus-stroke);
+  filter: var(--sk-lift);
+}
+
+/* Accent: the protagonist — inverted white chip */
+.sk-node.is-accent.is-visible {
+  transform: translateY(-2px) scale(1.025);
+}
+
+.sk-node.sk-el.is-accent .sk-node-box {
+  fill: var(--svg-node-accent-fill);
+  stroke: var(--svg-node-accent-fill);
+  stroke-dasharray: none;
+  filter: var(--sk-lift);
+}
+
+.sk-node.sk-el.is-accent .sk-node-title { fill: var(--svg-node-accent-text); }
+.sk-node.sk-el.is-accent .sk-node-sub { fill: var(--svg-node-accent-sub); }
+
+.sk-node.sk-el.is-accent .sk-node-badge-bg {
+  fill: var(--text-inverse);
+  stroke: var(--text-inverse);
+}
+
+.sk-node.sk-el.is-accent .sk-node-badge-text { fill: var(--text-primary); }
+
+.sk-band.is-accent .sk-band-box {
+  fill: var(--svg-band-accent-fill);
+  stroke: var(--svg-band-accent-stroke);
+}
+
+.sk-band.is-accent .sk-band-label { fill: var(--text-primary); }
+
+/* ---- Edges: draw-in on reveal, brighten on accent / flow ---- */
+.sk-edge .sk-edge-path {
+  transition-delay: inherit;
+}
+
+.sk-edge[data-style="solid"] .sk-edge-path {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 0;
+  transition:
+    stroke-dashoffset var(--dur-slow) var(--ease-in-out),
+    stroke var(--dur-med) var(--ease-out),
+    stroke-width var(--dur-fast) var(--ease-out);
+  transition-delay: inherit;
+}
+
+.sk-edge.is-hidden[data-style="solid"] .sk-edge-path {
+  stroke-dashoffset: 1;
+}
+
+.sk-edge.is-accent .sk-edge-path,
+.sk-edge.is-visible.is-flowing .sk-edge-path {
+  stroke: var(--svg-edge-accent);
+  stroke-width: 2.2;
+}
+
+.sk-edge.is-focus .sk-edge-path {
+  stroke: #b5b9c0;
+}
+
+.sk-edge.is-accent .sk-edge-label,
+.sk-edge.is-flowing .sk-edge-label {
+  fill: var(--text-primary);
+}
+
+.sk-flow {
+  opacity: 0;
+  transition: opacity var(--dur-med) var(--ease-out);
+}
+
+.sk-edge.is-visible.is-flowing .sk-flow {
+  opacity: 1;
+}
+
+/* ---- Strike: the old intuition breaks ---- */
+.sk-el.is-visible.is-strike {
+  opacity: var(--strike-opacity);
+}
+
+.sk-el.sk-node.is-strike .sk-node-box {
+  stroke: var(--svg-wall-stroke);
+  stroke-dasharray: 6 5;
+  fill: var(--svg-node-muted-fill);
+}
+
+.sk-el.sk-node.is-strike .sk-node-title,
+.sk-el.sk-node.is-strike .sk-node-sub {
+  fill: #aeb2ba;
+}
+
+.sk-el.is-strike .sk-strike-line {
+  opacity: 1;
+}
+
+/* ---- Meters: slide smoothly; accented meter leads, siblings recede ---- */
+.sk-meter-fill {
+  transition:
+    width var(--dur-slow) var(--ease-in-out),
+    fill var(--dur-med) var(--ease-out);
+}
+
+.sk-meter.is-accent .sk-meter-fill { fill: var(--text-primary); }
+.sk-meter.is-accent .sk-meter-label { fill: var(--text-primary); font-weight: 600; }
+.sk-meter.is-accent .sk-meter-value { fill: var(--text-primary); font-weight: 600; }
+
+#stage-svg.has-accent:not(.has-focus) .sk-meter.is-visible:not(.is-accent) {
+  opacity: 0.62;
+}
+
+/* ---- Subtitle swap ---- */
+.subtitle-text {
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out);
+}
+
+.subtitle-text.is-swapping {
+  opacity: 0;
+  transform: translateY(3px);
+}
+
+/* ---- Overlay / toast entrances ---- */
+@keyframes le-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes le-rise-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes le-toast-in {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-el,
+  .sk-edge-path,
+  .sk-spotlight,
+  .sk-meter-fill,
+  .chapter-segment,
+  .subtitle-text {
+    transition: none !important;
+  }
+  .overview-overlay,
+  .overview-card,
+  .toast {
+    animation: none !important;
+  }
+}
+
+.is-instant *,
+.is-instant *::before,
+.is-instant *::after {
+  transition: none !important;
+  animation: none !important;
+}

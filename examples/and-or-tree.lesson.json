@@ -1,0 +1,362 @@
+{
+  "title": "看懂线稿图背后的结构：流程图 vs AND-OR 树",
+  "subtitle": "为什么高手的锚点总在中间层",
+  "voice": {
+    "provider": "edge-tts",
+    "name": "zh-CN-XiaoxiaoNeural",
+    "rate": "+8%"
+  },
+  "overview": {
+    "caption": "先分清箭头是“时间先后”还是“逻辑拆解”，复杂线稿一眼就透",
+    "elements": [
+      { "id": "ov-l-band", "type": "band", "x": 24, "y": 18, "w": 320, "h": 404, "label": "流程图（时间轴）", "tag": "先做 → 再做" },
+      { "id": "ov-f1", "type": "node", "x": 74, "y": 76, "w": 220, "h": 54, "label": "用户点击抢购" },
+      { "id": "ov-f2", "type": "node", "x": 74, "y": 174, "w": 220, "h": 54, "label": "网关限流放行" },
+      { "id": "ov-f3", "type": "node", "x": 74, "y": 272, "w": 220, "h": 54, "label": "扣减库存落库" },
+      { "id": "ov-fe1", "type": "edge", "from": "ov-f1", "to": "ov-f2", "label": "下一步" },
+      { "id": "ov-fe2", "type": "edge", "from": "ov-f2", "to": "ov-f3", "label": "下一步" },
+      { "id": "ov-fn", "type": "note", "x": 184, "y": 384, "size": "sm", "text": "顺着事件发生的时间推进" },
+
+      { "id": "ov-r-band", "type": "band", "x": 368, "y": 18, "w": 568, "h": 404, "label": "AND-OR 树（三层漏斗）", "tag": "非标破局骨架" },
+      { "id": "ov-t", "type": "node", "x": 502, "y": 58, "w": 300, "h": 72, "label": "刚性目标（AND）", "sub": "准 · 稳 · 快，缺一不可", "variant": "strong" },
+      { "id": "ov-m1", "type": "node", "x": 388, "y": 204, "w": 164, "h": 54, "label": "真伪识别", "badge": "AND" },
+      { "id": "ov-m2", "type": "node", "x": 570, "y": 204, "w": 164, "h": 54, "label": "供需削峰", "badge": "主瓶颈", "accent": true },
+      { "id": "ov-m3", "type": "node", "x": 752, "y": 204, "w": 164, "h": 54, "label": "状态串行", "badge": "AND" },
+      { "id": "ov-b1", "type": "node", "x": 388, "y": 308, "w": 164, "h": 54, "label": "抽签 OR 风控", "shape": "dashed" },
+      { "id": "ov-b2", "type": "node", "x": 570, "y": 308, "w": 164, "h": 54, "label": "限流 OR 队列", "shape": "dashed" },
+      { "id": "ov-b3", "type": "node", "x": 752, "y": 308, "w": 164, "h": 54, "label": "Lua OR 分桶", "shape": "dashed" },
+      { "id": "ov-e1", "type": "edge", "from": "ov-t", "to": "ov-m1", "fromSide": "bottom", "toSide": "top", "route": "elbow" },
+      { "id": "ov-e2", "type": "edge", "from": "ov-t", "to": "ov-m2", "fromSide": "bottom", "toSide": "top", "route": "elbow", "label": "AND 拆解" },
+      { "id": "ov-e3", "type": "edge", "from": "ov-t", "to": "ov-m3", "fromSide": "bottom", "toSide": "top", "route": "elbow" },
+      { "id": "ov-e4", "type": "edge", "from": "ov-m1", "to": "ov-b1", "style": "dashed" },
+      { "id": "ov-e5", "type": "edge", "from": "ov-m2", "to": "ov-b2", "style": "dashed", "label": "OR 替换" },
+      { "id": "ov-e6", "type": "edge", "from": "ov-m3", "to": "ov-b3", "style": "dashed" },
+      { "id": "ov-rn", "type": "note", "x": 652, "y": 392, "size": "sm", "text": "高手死盯中间层：清单不变，权重随局势漂移" }
+    ],
+    "takeaways": [
+      "同样是方框加箭头，流程图画的是「时间先后」，AND-OR 树画的是「逻辑拆解与解法替换」。",
+      "为什么不是线性规划？因为顶层是一票否决的 AND，底层是不封口可替换的 OR 手段池。",
+      "提取中间层只有一招：顺着对象的必经链路找物理撞墙点；凡是“换掉也能跑通”的，全归底层 OR 池。"
+    ]
+  },
+  "chapters": [
+    {
+      "id": "ch1",
+      "title": "看线稿为什么会晕",
+      "elements": [
+        { "id": "title-n", "type": "note", "x": 480, "y": 46, "size": "lg", "text": "同样是方框加箭头，为什么看线稿会发晕？" },
+
+        { "id": "flow-band", "type": "band", "x": 48, "y": 74, "w": 864, "h": 148, "label": "大脑的默认习惯：流程图", "tag": "箭头 = 时间上的「下一步」" },
+        { "id": "f1", "type": "node", "x": 78, "y": 134, "w": 168, "h": 56, "label": "1. 点击抢购" },
+        { "id": "f2", "type": "node", "x": 290, "y": 134, "w": 168, "h": 56, "label": "2. 校验拦截" },
+        { "id": "f3", "type": "node", "x": 502, "y": 134, "w": 168, "h": 56, "label": "3. 扣减库存" },
+        { "id": "f4", "type": "node", "x": 714, "y": 134, "w": 168, "h": 56, "label": "4. 返回结果" },
+        { "id": "fe1", "type": "edge", "from": "f1", "to": "f2" },
+        { "id": "fe2", "type": "edge", "from": "f2", "to": "f3" },
+        { "id": "fe3", "type": "edge", "from": "f3", "to": "f4" },
+
+        { "id": "tree-band", "type": "band", "x": 48, "y": 248, "w": 864, "h": 206, "label": "但三层漏斗的箭头，根本不是时间顺序", "tag": "结构图 ≠ 流程图" },
+        { "id": "t1", "type": "node", "x": 86, "y": 344, "w": 204, "h": 80, "label": "刚性目标", "sub": "锁死硬底线" },
+        { "id": "t2", "type": "node", "x": 378, "y": 344, "w": 204, "h": 80, "label": "收敛问题空间", "sub": "拆出必过卡点", "variant": "strong" },
+        { "id": "t3", "type": "node", "x": 670, "y": 344, "w": 204, "h": 80, "label": "开放手段池", "sub": "自由选配解法" },
+
+        { "id": "te1-raw", "type": "edge", "from": "t1", "to": "t2", "style": "dashed" },
+        { "id": "te2-raw", "type": "edge", "from": "t2", "to": "t3", "style": "dashed" },
+        { "id": "w1", "type": "wall", "x": 334, "y": 384, "len": 68, "orient": "v", "label": "不是「下一步」" },
+
+        { "id": "te1", "type": "edge", "from": "t1", "to": "t2", "label": "拆解" },
+        { "id": "te2", "type": "edge", "from": "t2", "to": "t3", "label": "选配" }
+      ],
+      "beats": [
+        {
+          "say": "看到满屏方框加箭头却一头雾水，其实不是你没看懂，而是大脑自动套错了模板。",
+          "show": ["title-n"],
+          "focus": ["title-n"]
+        },
+        {
+          "say": "平时一看到箭头，我们本能都会按流程图去读：先干第一步，再干第二步，顺着时间往前走。",
+          "show": ["flow-band", "f1", "f2", "f3", "f4", "fe1", "fe2", "fe3"],
+          "focus": ["f1", "f2", "f3", "f4", "fe1", "fe2", "fe3"],
+          "flow": ["fe1", "fe2", "fe3"]
+        },
+        {
+          "say": "可三层漏斗里，这些箭头根本不是时间先后。要是把它当操作步骤从头读到尾，立马就会绕晕。",
+          "show": ["tree-band", "t1", "t2", "t3", "te1-raw", "te2-raw", "w1"],
+          "focus": ["t1", "t2", "t3", "te1-raw", "te2-raw", "w1"]
+        },
+        {
+          "say": "它画的其实是逻辑依赖关系。要彻底看穿它，先顺着你最初那个直觉往下走一步。",
+          "hide": ["w1", "te1-raw", "te2-raw"],
+          "show": ["te1", "te2"],
+          "focus": ["t1", "t2", "t3", "te1", "te2"],
+          "accent": ["t2"],
+          "flow": ["te1", "te2"]
+        }
+      ]
+    },
+    {
+      "id": "ch2",
+      "title": "旧直觉撞墙：为什么不是线性规划",
+      "elements": [
+        { "id": "lp-band", "type": "band", "x": 36, "y": 32, "w": 382, "h": 416, "label": "旧直觉：线性规划（LP）", "tag": "封闭精算" },
+        { "id": "nf-band", "type": "band", "x": 542, "y": 32, "w": 382, "h": 416, "label": "非标三层漏斗", "tag": "开放破局" },
+
+        { "id": "lp1", "type": "node", "x": 66, "y": 96, "w": 322, "h": 80, "label": "目标函数：利润越高越好", "sub": "单一分数，内部能互相找补" },
+        { "id": "lp2", "type": "node", "x": 66, "y": 214, "w": 322, "h": 80, "label": "约束条件：被动围墙", "sub": "预算和工时不超线就行" },
+        { "id": "lp3", "type": "node", "x": 66, "y": 332, "w": 322, "h": 80, "label": "决策变量：调固定旋钮", "sub": "只能多造椅子、少造桌子" },
+
+        { "id": "nf1", "type": "node", "x": 572, "y": 96, "w": 322, "h": 80, "label": "刚性目标：一票否决（AND）", "sub": "不能拿速度快去抵消超卖", "variant": "strong" },
+        { "id": "nf2", "type": "node", "x": 572, "y": 214, "w": 322, "h": 80, "label": "收敛问题：主动找主短板", "sub": "清单有限，权重随局势漂移", "variant": "strong" },
+        { "id": "nf3", "type": "node", "x": 572, "y": 332, "w": 322, "h": 80, "label": "开放手段：随时替换（OR）", "sub": "A 走不通换 B，甚至发明 C", "shape": "dashed" },
+
+        { "id": "m1", "type": "edge", "from": "lp1", "to": "nf1", "style": "dashed", "arrow": false },
+        { "id": "m2", "type": "edge", "from": "lp2", "to": "nf2", "style": "dashed", "arrow": false },
+        { "id": "m3", "type": "edge", "from": "lp3", "to": "nf3", "style": "dashed", "arrow": false },
+
+        { "id": "wall1", "type": "wall", "x": 480, "y": 136, "len": 48, "orient": "v", "label": "不能互补" },
+        { "id": "wall3", "type": "wall", "x": 480, "y": 372, "len": 48, "orient": "v", "label": "解空间不封口" }
+      ],
+      "beats": [
+        {
+          "say": "之前你第一反应觉得它像线性规划，很正常，因为两边刚好都是上中下三段式。",
+          "show": ["lp-band", "nf-band", "lp1", "lp2", "lp3", "nf1", "nf2", "nf3", "m1", "m2", "m3"],
+          "focus": []
+        },
+        {
+          "say": "但顺着往下推，第一个撞墙的地方就在最底层。线性规划只能调已有的固定旋钮，它永远发明不出造沙发的新选项。",
+          "show": ["wall3"],
+          "strike": ["lp3"],
+          "focus": ["lp3", "nf3", "m3", "wall3"],
+          "accent": ["nf3"]
+        },
+        {
+          "say": "第二个撞墙在最顶层。线性规划追求一个总分最高，能拆东墙补西墙；而刚性目标是一票否决，漏掉任何一项整局直接出局。",
+          "show": ["wall1"],
+          "strike": ["lp1"],
+          "focus": ["lp1", "nf1", "m1", "wall1"],
+          "accent": ["nf1"]
+        },
+        {
+          "say": "所以它们不是同一种东西，而是前后接力：先用三层漏斗把问题拆透、把路线拼出来，最后才轮到线性规划去算配比。",
+          "focus": ["nf1", "nf2", "nf3"],
+          "accent": ["nf2"]
+        }
+      ]
+    },
+    {
+      "id": "ch3",
+      "title": "真正原型：AND-OR 树怎么读",
+      "elements": [
+        { "id": "b-top", "type": "band", "x": 32, "y": 14, "w": 896, "h": 92, "label": "顶层 · 目标", "tag": "AND 缺一不可" },
+        { "id": "b-mid", "type": "band", "x": 32, "y": 164, "w": 896, "h": 140, "label": "中层 · 卡点", "tag": "高手锚点" },
+        { "id": "b-bot", "type": "band", "x": 32, "y": 326, "w": 896, "h": 140, "label": "底层 · 手段", "tag": "OR 随时可换" },
+
+        { "id": "g-root", "type": "node", "x": 270, "y": 46, "w": 420, "h": 50, "label": "秒杀底线：准  AND  稳  AND  快", "variant": "strong" },
+
+        { "id": "p1", "type": "node", "x": 57, "y": 212, "w": 198, "h": 78, "label": "1. 真伪识别", "sub": "防黑产脚本扫货", "badge": "必过" },
+        { "id": "p2", "type": "node", "x": 273, "y": 212, "w": 198, "h": 78, "label": "2. 供需削峰", "sub": "挡住 99% 无效流量", "badge": "必过" },
+        { "id": "p3", "type": "node", "x": 489, "y": 212, "w": 198, "h": 78, "label": "3. 状态串行", "sub": "原子扣减不超卖", "badge": "必过" },
+        { "id": "p4", "type": "node", "x": 705, "y": 212, "w": 198, "h": 78, "label": "4. 爆炸隔离", "sub": "崩了不拖垮主站", "badge": "必过" },
+
+        { "id": "s1", "type": "node", "x": 57, "y": 374, "w": 198, "h": 78, "label": "抽签 OR 验证码", "sub": "OR 实时风控", "shape": "dashed" },
+        { "id": "s2", "type": "node", "x": 273, "y": 374, "w": 198, "h": 78, "label": "CDN OR 限流", "sub": "OR 消息队列排队", "shape": "dashed" },
+        { "id": "s3", "type": "node", "x": 489, "y": 374, "w": 198, "h": 78, "label": "Lua OR 分桶", "sub": "OR 数据库乐观锁", "shape": "dashed" },
+        { "id": "s4", "type": "node", "x": 705, "y": 374, "w": 198, "h": 78, "label": "独立 OR 熔断", "sub": "OR 兜底降级", "shape": "dashed" },
+
+        { "id": "e-tm1", "type": "edge", "from": "g-root", "to": "p1", "fromSide": "bottom", "toSide": "top", "route": "elbow" },
+        { "id": "e-tm2", "type": "edge", "from": "g-root", "to": "p2", "fromSide": "bottom", "toSide": "top", "route": "elbow" },
+        { "id": "e-tm3", "type": "edge", "from": "g-root", "to": "p3", "fromSide": "bottom", "toSide": "top", "route": "elbow" },
+        { "id": "e-tm4", "type": "edge", "from": "g-root", "to": "p4", "fromSide": "bottom", "toSide": "top", "route": "elbow" },
+
+        { "id": "e-mb1", "type": "edge", "from": "p1", "to": "s1", "style": "dashed" },
+        { "id": "e-mb2", "type": "edge", "from": "p2", "to": "s2", "style": "dashed" },
+        { "id": "e-mb3", "type": "edge", "from": "p3", "to": "s3", "style": "dashed" },
+        { "id": "e-mb4", "type": "edge", "from": "p4", "to": "s4", "style": "dashed" }
+      ],
+      "beats": [
+        {
+          "say": "这套线稿背后真正的图结构，叫与或树，也就是 AND-OR 树。读懂它只要记住两句翻译。",
+          "show": ["b-top", "g-root"],
+          "focus": ["g-root"],
+          "accent": ["g-root"]
+        },
+        {
+          "say": "第一句，从顶层拆到中层，全部是 AND 关系。就像秒杀系统，真伪、削峰、串行、隔离这四关，漏掉任何一关都会出大事故。",
+          "show": ["b-mid", "p1", "p2", "p3", "p4", "e-tm1", "e-tm2", "e-tm3", "e-tm4"],
+          "focus": ["g-root", "p1", "p2", "p3", "p4", "e-tm1", "e-tm2", "e-tm3", "e-tm4"],
+          "accent": ["p1", "p2", "p3", "p4"],
+          "flow": ["e-tm1", "e-tm2", "e-tm3", "e-tm4"]
+        },
+        {
+          "say": "第二句，从中层落到底层，全部变成 OR 关系。针对同一个卡点，具体用限流还是消息队列，完全开放，能把问题关掉就行。",
+          "show": ["b-bot", "s1", "s2", "s3", "s4", "e-mb1", "e-mb2", "e-mb3", "e-mb4"],
+          "focus": ["p2", "s1", "s2", "s3", "s4", "e-mb1", "e-mb2", "e-mb3", "e-mb4"],
+          "accent": ["s2"],
+          "flow": ["e-mb1", "e-mb2", "e-mb3", "e-mb4"]
+        },
+        {
+          "say": "这也是最简单的防混层测试：只要把某项换掉系统照样能跑，它就是底层手段；换掉就违背物理规律的，才是真正的中间层。",
+          "accent": ["b-mid", "p1", "p2", "p3", "p4"],
+          "focus": ["b-mid", "p1", "p2", "p3", "p4"]
+        }
+      ]
+    },
+    {
+      "id": "ch4",
+      "title": "高手锚点：清单锁死，权重漂移",
+      "switches": [
+        {
+          "label": "普通日用品大促",
+          "caption": "自然流量猛、黄牛没兴趣 → 75% 火力砸在「供需削峰」和「爆炸隔离」。",
+          "apply": {
+            "update": {
+              "sc-title": { "text": "场景 A：普通日用品大促（无转手溢价，海量自然点击）" },
+              "m1": { "value": 5, "valueText": "5%" },
+              "m2": { "value": 45, "valueText": "45% · 主瓶颈" },
+              "m3": { "value": 20, "valueText": "20%" },
+              "m4": { "value": 30, "valueText": "30%" }
+            },
+            "accent": ["m2"]
+          }
+        },
+        {
+          "label": "限量茅台 / 演唱会",
+          "caption": "转手溢价几千元，90% 可能是黑产脚本 → 「真伪识别」瞬间飙升为第一主矛盾。",
+          "apply": {
+            "update": {
+              "sc-title": { "text": "场景 B：限量茅台 / 顶流门票（极高溢价，专业脚本围攻）" },
+              "m1": { "value": 45, "valueText": "45% · 主瓶颈" },
+              "m2": { "value": 15, "valueText": "15%" },
+              "m3": { "value": 30, "valueText": "30%" },
+              "m4": { "value": 10, "valueText": "10%" }
+            },
+            "accent": ["m1"]
+          }
+        },
+        {
+          "label": "小团队稀缺首发",
+          "caption": "流量不大但库存极少、没钱堆集群 → 重兵守死「状态串行」不超卖与「隔离兜底」。",
+          "apply": {
+            "update": {
+              "sc-title": { "text": "场景 C：小团队稀缺首发（20 件库存，单机低预算）" },
+              "m1": { "value": 10, "valueText": "10%" },
+              "m2": { "value": 15, "valueText": "15%" },
+              "m3": { "value": 45, "valueText": "45% · 主瓶颈" },
+              "m4": { "value": 30, "valueText": "30%" }
+            },
+            "accent": ["m3"]
+          }
+        }
+      ],
+      "elements": [
+        { "id": "sc-title", "type": "note", "x": 480, "y": 88, "size": "lg", "text": "中层 4 个卡点一个没变，但主力资源怎么分？" },
+        { "id": "meter-band", "type": "band", "x": 110, "y": 118, "w": 740, "h": 298, "label": "中间层动态权重雷达", "tag": "可点击顶部场景切换体验" },
+        { "id": "m1", "type": "meter", "x": 154, "y": 186, "w": 652, "label": "1. 真伪识别（防脚本与风控）", "value": 25, "valueText": "25%" },
+        { "id": "m2", "type": "meter", "x": 154, "y": 248, "w": 652, "label": "2. 供需削峰（拦截无效流量）", "value": 25, "valueText": "25%" },
+        { "id": "m3", "type": "meter", "x": 154, "y": 310, "w": 652, "label": "3. 状态串行（原子扣减防超卖）", "value": 25, "valueText": "25%" },
+        { "id": "m4", "type": "meter", "x": 154, "y": 372, "w": 652, "label": "4. 爆炸隔离（绝不拖垮主站）", "value": 25, "valueText": "25%" },
+        { "id": "sc-foot", "type": "note", "x": 480, "y": 452, "size": "sm", "text": "全检不等于平均用力：局势一变，主矛盾立刻重排" }
+      ],
+      "beats": [
+        {
+          "say": "逻辑上四道关都要查，可现实里时间和预算永远有限，绝不能把力气平均分成四份。",
+          "show": ["sc-title", "meter-band", "m1", "m2", "m3", "m4", "sc-foot"],
+          "focus": []
+        },
+        {
+          "say": "如果是普通日用品大促，黄牛懒得写脚本，真正的威胁是海量自然流量冲垮服务器，所以七成重火力砸向削峰和隔离。",
+          "update": {
+            "sc-title": { "text": "场景 A：普通日用品大促（海量自然点击，无黄牛溢价）" },
+            "m1": { "value": 5, "valueText": "5%" },
+            "m2": { "value": 45, "valueText": "45% · 主瓶颈" },
+            "m3": { "value": 20, "valueText": "20%" },
+            "m4": { "value": 30, "valueText": "30%" }
+          },
+          "accent": ["m2"]
+        },
+        {
+          "say": "可一旦换成原价抢茅台，涌进来的九成可能是黑产脚本。清单还是那四个，但真伪识别的权重瞬间飙到第一。",
+          "update": {
+            "sc-title": { "text": "场景 B：限量茅台抢购（高溢价，黑产脚本围攻）" },
+            "m1": { "value": 45, "valueText": "45% · 主瓶颈" },
+            "m2": { "value": 15, "valueText": "15%" },
+            "m3": { "value": 30, "valueText": "30%" },
+            "m4": { "value": 10, "valueText": "10%" }
+          },
+          "accent": ["m1"]
+        },
+        {
+          "say": "如果换成小团队低预算首发，并发其实不大，最怕代码并发写烂导致超卖赔钱，火力就立刻转去守死状态串行。",
+          "update": {
+            "sc-title": { "text": "场景 C：小团队稀缺首发（库存极少，低预算单机）" },
+            "m1": { "value": 10, "valueText": "10%" },
+            "m2": { "value": 15, "valueText": "15%" },
+            "m3": { "value": 45, "valueText": "45% · 主瓶颈" },
+            "m4": { "value": 30, "valueText": "30%" }
+          },
+          "accent": ["m3"]
+        },
+        {
+          "say": "你看，这就是为什么高手死盯中间层：问题清单稳如泰山，只要定准当下谁最卡脖子，底层的招数随时可以换着来。",
+          "focus": ["m1", "m2", "m3", "m4"],
+          "accent": ["m3"]
+        }
+      ]
+    },
+    {
+      "id": "ch5",
+      "title": "收口：一秒辨别任何线稿箭头",
+      "elements": [
+        { "id": "div", "type": "divider", "x1": 480, "y1": 36, "x2": 480, "y2": 418, "label": "VS" },
+
+        { "id": "lh", "type": "note", "x": 240, "y": 64, "size": "lg", "text": "流程图（时间轴）" },
+        { "id": "l1", "type": "node", "x": 120, "y": 106, "w": 240, "h": 56, "label": "A 步骤" },
+        { "id": "l2", "type": "node", "x": 120, "y": 204, "w": 240, "h": 56, "label": "B 步骤" },
+        { "id": "l3", "type": "node", "x": 120, "y": 302, "w": 240, "h": 56, "label": "C 步骤" },
+        { "id": "le1", "type": "edge", "from": "l1", "to": "l2", "label": "然后" },
+        { "id": "le2", "type": "edge", "from": "l2", "to": "l3", "label": "然后" },
+        { "id": "lf", "type": "note", "x": 240, "y": 400, "size": "md", "text": "顺着它走，看事情怎么流转" },
+
+        { "id": "rh", "type": "note", "x": 720, "y": 64, "size": "lg", "text": "AND-OR 树（逻辑依赖）" },
+        { "id": "r1", "type": "node", "x": 590, "y": 106, "w": 260, "h": 56, "label": "顶层目标（AND）", "variant": "strong" },
+        { "id": "r2", "type": "node", "x": 520, "y": 204, "w": 184, "h": 56, "label": "卡点 A（必过）" },
+        { "id": "r3", "type": "node", "x": 736, "y": 204, "w": 184, "h": 56, "label": "卡点 B（必过）" },
+        { "id": "r4", "type": "node", "x": 520, "y": 302, "w": 184, "h": 56, "label": "招数 1 OR 2", "shape": "dashed" },
+        { "id": "r5", "type": "node", "x": 736, "y": 302, "w": 184, "h": 56, "label": "招数 3 OR 4", "shape": "dashed" },
+        { "id": "re1", "type": "edge", "from": "r1", "to": "r2", "fromSide": "bottom", "toSide": "top", "route": "elbow" },
+        { "id": "re2", "type": "edge", "from": "r1", "to": "r3", "fromSide": "bottom", "toSide": "top", "route": "elbow" },
+        { "id": "re3", "type": "edge", "from": "r2", "to": "r4", "style": "dashed" },
+        { "id": "re4", "type": "edge", "from": "r3", "to": "r5", "style": "dashed" },
+        { "id": "rf", "type": "note", "x": 720, "y": 400, "size": "md", "text": "盯住中间层，看清轻重缓急" },
+
+        { "id": "end-tip", "type": "note", "x": 480, "y": 454, "size": "sm", "text": "右上角点「总览」可随时静态回顾，点「问 AI」可带当前画面继续追问" }
+      ],
+      "beats": [
+        {
+          "say": "最后用一张对比收口。以后再看到任何带箭头的线稿，先问自己一个问题：这根箭头到底代表什么？",
+          "show": ["div", "lh", "rh"],
+          "focus": ["lh", "rh"]
+        },
+        {
+          "say": "如果箭头代表先干啥再干啥，那是流程图，用来顺一遍物理生命周期。",
+          "show": ["l1", "l2", "l3", "le1", "le2", "lf"],
+          "focus": ["lh", "l1", "l2", "l3", "le1", "le2", "lf"],
+          "flow": ["le1", "le2"]
+        },
+        {
+          "say": "如果箭头代表向上必须同时过关、向下可以自由换招，那就是 AND-OR 树，专门用来拆解没有标准答案的复杂难题。",
+          "show": ["r1", "r2", "r3", "r4", "r5", "re1", "re2", "re3", "re4", "rf"],
+          "focus": ["rh", "r1", "r2", "r3", "r4", "r5", "re1", "re2", "re3", "re4", "rf"],
+          "accent": ["r2", "r3"],
+          "flow": ["re1", "re2"]
+        },
+        {
+          "say": "记牢这一刀切法，下次再看架构图和结构线稿，你一眼就能抓住骨架。",
+          "show": ["end-tip"],
+          "focus": [],
+          "accent": ["r2", "r3"]
+        }
+      ]
+    }
+  ]
+}
