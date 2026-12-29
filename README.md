@@ -42,3 +42,10 @@ scripts/          le.py 命令行，pack.rs 纯 Rust 打包
 templates/        聊天窗口用的网页壳
 examples/ 预览/   样课和截图
 ```
+
+## 临时过渡版备份（与 v2.1.1 共存，不覆盖本分支）
+
+本仓库 `main` 分支保持稳定正式版（`v2.1.1`）不变；另外在独立分支 [`backup/v2.2-wip`](https://github.com/pixelwu/live-explainer/tree/backup/v2.2-wip) 共同存储了此前在 Antigravity 中使用的两套临时技能备份（**不覆盖 `v2.1.1`**，方便日后随时找回）：
+
+- **`live-explainer-wip`（常规临时版）**：跨学科多原语引擎、`in 某格` 嵌套层级修复、默认极简炭黑灰黑夜模式 + `☀/☾` 一键日夜切换图标（快捷键 `T`）；
+- **`live-explainer-carbon`（Carbon 深度构思 + Helium 极速打包版）**：面向个人学习的双模型分层质检版（`live-explainer-carbon/SKILL.md`）。
