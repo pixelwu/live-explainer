@@ -228,6 +228,7 @@
           g.scale(k, k);
         }
         o.part[over ? "over" : "draw"](q, o, t, a, env);
+        if (o.cap && !over) LE.sketch.drawCaption(q, o, t);
         g.restore();
       }
       g.save();

@@ -1599,7 +1599,16 @@
         min: Math.min,
         max: Math.max,
         pow: Math.pow,
-      };
+        acos: x => Math.acos(clamp(x, -1, 1)),
+        asin: x => Math.asin(clamp(x, -1, 1)),
+        atan: Math.atan,
+        tan: Math.tan,
+        tanh: Math.tanh,
+        round: Math.round,
+        floor: Math.floor,
+        sign: Math.sign,
+      },
+      NUM = { pi: Math.PI, e: Math.E };
     const sum = () => {
         let a = mul();
         while (s[i] === "+" || s[i] === "-") {
@@ -1611,31 +1620,33 @@
         return a;
       },
       mul = () => {
-        let a = pw();
-        while (s[i] === "*" || s[i] === "/") {
-          const o = s[i++],
-            b = pw(),
+        let a = un();
+        /* “2x”“3(x+1)”这种省了乘号的，也认 */
+        while (s[i] === "*" || s[i] === "/" || (i < s.length && /[a-zA-Z_(]/.test(s[i]))) {
+          const o = s[i] === "*" || s[i] === "/" ? s[i++] : "*",
+            b = un(),
             c = a;
           a = o === "*" ? e => c(e) * b(e) : e => c(e) / b(e);
         }
         return a;
       },
       pw = () => {
-        const a = un();
+        const a = at();
         if (s[i] === "^") {
           i++;
-          const b = pw();
+          const b = un();
           return e => Math.pow(a(e), b(e));
         }
         return a;
       },
+      /* 负号排在乘方后面算：-x^2 是 -(x^2) */
       un = () => {
         if (s[i] === "-") {
           i++;
           const a = un();
           return e => -a(e);
         }
-        return at();
+        return pw();
       };
     const at = () => {
       if (s[i] === "(") {
@@ -1663,9 +1674,11 @@
         i++;
         return e => F[w[0]](...g.map(f => f(e)));
       }
-      return e => (w[0] in e ? e[w[0]] : NaN);
+      return e => (w[0] in e ? e[w[0]] : w[0] in NUM ? NUM[w[0]] : NaN);
     };
-    return sum();
+    const all = sum();
+    if (i < s.length) throw new Error("算式看不懂：" + src); // 后面还剩一截没读完，别装作读懂了
+    return all;
   };
   LE.parseExpr = parse;
   part("plot", {

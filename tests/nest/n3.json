@@ -1,0 +1,3 @@
+{"title":"写了 200，怎么占了 270","one":"宽度只管最里面","scenes":[
+{"title":"盒模型","asks":"明明写了 200 宽，怎么占了这么多？","stage":{"图":{"is":"nest","unit":"px","layers":[{"t":"margin","n":10},{"t":"border","n":5},{"t":"padding","n":[10,20,10,20]}],"core":{"t":"内容","n":[200,100]}}},
+"beats":[{"say":"你写的 200，只是内容这一块。"},{"say":"外面还有 padding 和 border。","on":{}},{"say":"把 padding 加厚。","on":{"加厚":"图.padding 40 40 40 40"}},{"say":"剥掉 margin 再量。","on":{"剥掉":"图.open 1"}}]}]}

@@ -1,13 +1,16 @@
 /* Live Explainer v2 · 5/8 体检
  * 编译完顺手查一遍。写剧本的 AI 看不到画面，所以这里替它看：整张结构在不在，关系看不看得懂，停得够不够久。
- * 画面停着不算毛病：关系没变，就该停着让人看。乱动才是。 */
+ * 画面停着不算毛病：关系没变，就该停着让人看。乱动才是。
+ *
+ * 两种记号分得很死：✗（error）是跑不动、缺了结构、写了也不会出现，必须改；
+ * ·（warn、info）是字数、节奏、摆得挤不挤、还能讲得更好的提醒，不改也能放。拿不准该算哪种，就算 · */
 (function (G) {
   "use strict";
   const LE = G.LE;
   const PLAIN = new Set(["text", "thing", "link", "node", "wire", "frame", "token"]),
     ALIKE = new Set(["flow", "tank", "scale", "lanes", "dots"]), // 拿一种东西代表另一种东西的，要说清谁代表谁
     LONE = new Set(["flow", "tank", "scale"]); // 只演得了一处，单独摆着就看不见全局
-  const MOVES = new Set(["run", "cut", "up", "down", "write", "set", "show", "morph"]); // 画面上真有东西变了的动作
+  const MOVES = new Set(["run", "open", "shut", "cut", "up", "down", "write", "set", "show", "morph"]); // 画面上真有东西变了的动作
 
   /* 镜头换过几次台子，每张台子待了多久 */
   LE.camera = function (film) {
@@ -42,7 +45,24 @@
     props(film, note);
     hasty(film, note);
     depth(film, note);
+    ending(film, note);
   };
+
+  /* 收口四栏。栏名换个说法也认；真没有的不用硬凑，所以只提一句 */
+  const FOUR = [
+    [/道理|原理|规律/, "道理", "换个领域还成立的那一句"],
+    [/词|术语/, "要记住的词", "光靠推理补不出来的行话，各带半句：漏了会错在哪"],
+    [/前提|盲区|假设|条件/, "成立前提与盲区", "哪一条松了，这个结论就不灵"],
+    [/例/, "看完就放下的例子", "只是借来讲明白的，别让他当成要背的"],
+  ];
+  function ending(film, note) {
+    const R = film.src.recap;
+    if (!R) return film.beats.length > 6 && note("warn", "收口", `没写 recap：最后用${FOUR.map(f => `“${f[1]}”`).join("")}四栏收一下，他才知道该记什么`);
+    if (typeof R !== "object" || Array.isArray(R)) return;
+    const has = Object.keys(R).filter(k => (Array.isArray(R[k]) ? R[k].length : String(R[k] || "").trim())),
+      miss = FOUR.filter(f => !has.some(k => f[0].test(k)));
+    if (miss.length) note("warn", "收口", `recap 里没有${miss.map(f => `“${f[1]}”（${f[2]}）`).join("、")}。真没有就不用管`);
+  }
 
   /* 一、整张结构：画了的都讲到，讲到的都在图上，关系说得清 */
   function whole(film, note) {
@@ -65,7 +85,8 @@
           few = L => L.slice(0, 5).map(name).join("、") + (L.length > 5 ? ` 等 ${L.length} 样` : "");
         if (N.length > 14) note("warn", at, `一张图上有 ${N.length} 样东西，看不过来：合成几块，细的另开一张（enter: "in 某一块"）`);
         else if (sk.font < 23) note("warn", at, `东西太多，名字被挤得只有 ${sk.font.toFixed(0)} 号：名字写短些，或者分成两张`);
-        if (N.length > 2 && !W.length && !sk.F.length) note("error", at, `${N.length} 样东西之间一条线都没有：它们是什么关系？写进 lines`);
+        const plain = N.filter(n => n.is === "node");
+        if (plain.length > 2 && !W.length && !sk.F.length) note("error", at, `${plain.length} 样东西之间一条线都没有：它们是什么关系？写进 lines`);
         else if (W.length > 2 && !W.some(w => w.spec.t || w.tr.word.k.length > 1)) note("warn", at, "线上一个字都没有：光看箭头，不知道是给钱、是发货还是先后");
         const lone = N.filter(n => n.is === "node" && !W.some(w => [w.spec.from, w.spec.to].includes(n.id)) && !sk.F.some(f => f.spec.all.includes(n.id)));
         if (W.length && lone.length) note("warn", at, `${few(lone)}没和谁连着：说清它跟别的什么关系，或者拿掉`);
@@ -76,6 +97,8 @@
         }
         const long = N.filter(n => n.is === "node" && String(n.spec.t || "").replace(/\s/g, "").length > 12);
         if (long.length) note("warn", at, `名字太长：${few(long)}。图上写短名，细的用 note 补在下面`);
+        const stuck = W.filter(w => w.spec.halt && w.tr.pass.k.length < 2);
+        if (stuck.length) note("info", at, `${stuck.map(w => w.id).join("、")} 被“${sk.F.find(f => f.id === s.names.get(stuck[0].spec.halt)).spec.t}”的墙挡住了，没开门。本来就该挡住的不用管；要能过去，写进 doors，或者讲到时用 open`);
         const wordy = W.filter(w => String(w.spec.t || "").length > 9);
         if (wordy.length) note("warn", at, `线上的字太长：“${wordy[0].spec.t}”。留动词，别的交给嘴说`);
       }
@@ -102,6 +125,8 @@
       if (o.is === "text" && String(o.spec.t || "").length > 18) note("warn", at, `台上的字“${o.spec.t.slice(0, 10)}…”太长，留给嘴说`);
       if (ALIKE.has(o.is) && !o.spec.means)
         note("error", at, `${o.id} 用了 ${o.is}，没写 means：画面上的小人、门、水各代表什么？说不出来，就别用它，直接画成线稿`);
+      if (o.part.check) o.part.check(o, (lv, m) => note(lv, at, `${o.id}：${m}`), film);
+      if (o.part.glow) LE.glow.check(o, (lv, m) => note(lv, at, `${o.id}：${m}`), film);
       if (LONE.has(o.is) && !o.sk)
         note("warn", at, `${o.id} 这台 ${o.is} 单独摆着，看不出它在整件事里管哪一块：放进线稿的一个节点里（nodes 里写 "is": "${o.is}"），左右连上线`);
     }
@@ -168,16 +193,14 @@
       const b = bs.find(b => b.text.includes(w)),
         s = b && film.scenes[b.si],
         drawn = s && s.sk && [...s.sk.N, ...s.sk.W, ...s.sk.F].some(o => String(o.spec.t || "").includes(w));
-      if (b && !drawn && !s.beats.some(x => x.i <= b.i && turned(x))) note("warn", b.where, `“${w}”只是报了名字：图上还没有哪样东西、哪条线把它演出来`);
+      if (b && !drawn && !s.beats.some(x => x.i <= b.i && turned(x))) note("warn", b.where, `“${w}”只是报了名字，这一幕到这儿图上什么都没变过：先让图动一下（改个数、走一趟、拿掉一处），再说这个词；或者在说它的字上挂 "note 图上那样东西 ${w}"`);
     }
-    const knobs = new Map();
-    for (const b of bs)
-      for (const a of b.acts)
-        if (a.verb === "set") {
-          const k = a.id + "." + a.prop;
-          knobs.set(k, (knobs.get(k) || new Set()).add(String(a.value)));
-        }
-    if (knobs.size && ![...knobs.values()].some(v => v.size > 1) && !bs.some(b => b.src.try)) note("warn", "全片", "每个旋钮都只拧过一次：少一个、多一点会怎样，还没让他看到");
+    /* 图下面那几个共用旋钮（knobs），拧来拧去才看得出关系。图里自己的数只改一次很平常，不提 */
+    const knobs = film.order.filter(o => o.is === "knob").map(o => ({ o, n: new Set(bs.flatMap(b => b.acts.filter(a => a.verb === "set" && film.objs.get(a.id) === o).map(a => String(a.value)))).size }));
+    if (knobs.length && knobs.every(k => k.n < 2) && !bs.some(b => b.src.try)) {
+      const { o, n } = knobs[0];
+      note("warn", `第 ${o.scene.i + 1} 幕`, `knobs 里的“${o.g.name}”${n ? "只拧过一次" : "一次都没拧过"}：再拧到另一头给他看，或者让他自己拧（"try": "${o.g.name} 拖到最右边看看"）`);
+    }
     if (bs.length > 6 && !bs.some(b => b.src.ask || b.src.try)) note("warn", "全片", "从头到尾没让他停下来想过：最关键的那个弯前面，加一个 ask 或 try");
   }
 

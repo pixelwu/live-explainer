@@ -4,7 +4,7 @@
 (function (G) {
   "use strict";
   const LE = (G.LE = G.LE || {});
-  LE.version = "2.1.0";
+  LE.version = "2.2.0";
   const W = (LE.W = 1600),
     H = (LE.H = 900); // 一幕的取景框，世界单位
   const LEAD = 0.12; // 画面比说到那个词早一点点动，看着才像“说到就动”
@@ -92,7 +92,7 @@
     }
     at(t) {
       const s = this.seg(t);
-      return t >= s.b ? s.to : mix(s.from, s.to, s.e((t - s.a) / (s.b - s.a)));
+      return t >= s.b ? s.to : s.fn ? s.fn(t) : mix(s.from, s.to, s.e((t - s.a) / (s.b - s.a)));
     }
     /* 换插头、改文字这类“从甲到乙”的事，要知道甲、乙和走到哪了 */
     mix(t) {
@@ -110,6 +110,11 @@
           t = k[j].a;
         k[j].from = t >= p.b ? p.to : mix(p.from, p.to, p.e((t - p.a) / (p.b - p.a)));
       }
+    }
+    /* 这一段照着别人的样子走：旋钮转到哪，它就算到哪 */
+    follow(a, dur, fn, to) {
+      this.put(a, dur, to, ease.linear);
+      for (const s of this.k) if (s.a === a && s.to === to) s.fn = fn;
     }
     /* 排在 a 之后的都不要了：比如还没走到的那几站，灯就不再亮 */
     cut(a) {
@@ -255,7 +260,7 @@
     LE.verbs[name] = fn;
   };
   /* 这几个动词自己会管那样东西亮不亮；别的（圈一下、抖一下、后加的动词）只是锦上添花，说到了照样亮 */
-  const OWN = new Set(["set", "cut", "fix", "up", "down", "note", "write", "show", "hide", "move", "morph"]);
+  const OWN = new Set(["set", "cut", "fix", "up", "down", "note", "write", "show", "hide", "move", "morph", "open", "shut"]);
   const RETIRED = { cam: "light", focus: "light" }; // 旧剧本里的镜头和聚光，都改成点亮：镜头不归剧本管了
   LE.parseAct = function (src) {
     const a = { src: String(src), dur: null, till: null, after: 0 };
@@ -304,6 +309,7 @@
       a.id = i < 0 ? w[0] : w[0].slice(0, i);
       a.prop = i < 0 ? "" : w[0].slice(i + 1);
       const v = w.slice(1).join(" ");
+      a.bare = v === "";
       a.value =
         v === "" ? 1 : /^-?[\d.]+%$/.test(v) ? parseFloat(v) / 100 : /^-?\d*\.?\d+$/.test(v) ? parseFloat(v) : v;
     }
@@ -478,7 +484,8 @@
       (key && o.part.box && o.part.box(o, key, t)) ||
       (o.part.span ? o.part.span(o, t) : { x: 0, y: 0, w: o.g.w, h: o.g.h });
     if (b.world) return b;
-    return { x: p[0] + b.x * k, y: p[1] + b.y * k, w: b.w * k, h: b.h * k };
+    const cap = (!key && o.cap && o.cap.h) || 0; // 记在图底下的那行字，也算它的
+    return { x: p[0] + b.x * k, y: p[1] + (b.y + cap / 2) * k, w: b.w * k, h: (b.h + cap) * k };
   };
   LE.find = function (film, ref) {
     if (!ref) return null;
@@ -503,7 +510,7 @@
           const a = LE.parseAct(s),
             i = ph === "^" ? 0 : ph === "$" ? B.text.length : Math.max(0, B.text.indexOf(ph.replace(/#\d+$/, ""))),
             j = a.till ? B.text.indexOf(a.till) : -1;
-          const end = j >= 0 ? B.at(j + a.till.length) : B.at(i) + a.after + (a.dur || 0.62 * (a.times || 1) * LE.sketch.trail(sk.wires, a.args.map(sk.key)).length);
+          const end = j >= 0 ? B.at(j + a.till.length) : B.at(i) + a.after + (a.dur || 0.62 * (a.times || 1) * LE.sketch.trail(sk.wires, a.args.map(sk.head)).length);
           return end + 0.5; // 走到了，也得让人看见它到了
         }),
       ),
@@ -513,7 +520,7 @@
   /* tall：竖着的屏幕。线稿会改成从上往下摆 */
   LE.compile = function (src, voice, { tall = false } = {}) {
     const issues = [],
-      note = (lv, at, msg) => issues.push({ lv, at, msg });
+      note = (lv, at, msg) => issues.push({ lv, at, msg: String(msg).replace(/([^\s“”@.]+)@\d+(?=[：.”\s（]|$)/g, "$1") }); // 几幕里有同名的，内部叫“图@13”，写的人没见过这个名字
     const film = {
       src,
       title: src.title || "未命名",
@@ -537,12 +544,29 @@
 
     /* 1. 排时间：一句接一句。换台子要留出镜头走路的工夫；一张线稿讲完，整张停下来给人看全 */
     let cur = 0.1;
-    const P = plan(src.scenes || [], note),
-      cast = castNames(src.scenes || [], P),
+    /* 写错的字段不能悄悄吞掉：写的人看不见画面，会以为已经有了 */
+    const fields = (o, know, at) => {
+      for (const k of Object.keys(o))
+        if (!know.includes(k)) {
+          const g = near(know, k);
+          note("error", at, `没有 ${k} 这个字段，写了也不会出现在画面上${g ? "，是不是 " + g : ""}；这里能写：${know.join(" ")}`);
+        }
+    };
+    const asked = (b, at) => {
+      if (!String(b.say || "").trim() && (b.ask || b.try || !b.on)) note("error", at, "没写 say：要问的话、要让他动手的话，都写在 say 里");
+      if (b.ask === undefined) return b.answer !== undefined ? note("error", at, "写了 answer，可没写 ask：选项写在 ask 里") : 0;
+      if (!Array.isArray(b.ask) || b.ask.length < 2) return note("error", at, 'ask 是一串选项，至少两个：问题写在 say 里，"ask": ["选项一", "选项二"], "answer": 0');
+      if (!Number.isInteger(b.answer) || b.answer < 0 || b.answer >= b.ask.length) note("error", at, `answer 写第几个选项是对的，从 0 数起，这里是 0 到 ${b.ask.length - 1}`);
+    };
+    const scenes = (src.scenes || []).map((sc, i) => LE.withKnobs(sc, (lv, m) => note(lv, `第 ${i + 1} 幕`, m)));
+    const P = plan(scenes, note),
+      cast = castNames(scenes, P),
+      out = new Map(), // 退了场的，后来又写到，要请回来
       size = p => (p && p.sk ? p.sk.nodes.size : 0),
       /* 两张线稿之间换过去，中途先退到外面停一下，让人看见它们怎么接上 */
       stop = i => P[i].sk && P[i - 1].sk && P[i].up !== P[i - 1].home && P[i - 1].up !== P[i].home;
-    (src.scenes || []).forEach((sc, si) => {
+    LE.glow.leave(scenes, P, cast);
+    scenes.forEach((sc, si) => {
       const p = P[si],
         was = P[si - 1],
         moved = was && was.home !== p.home,
@@ -561,11 +585,15 @@
         stop: moved && stop(si),
       };
       /* 新图先让人把整张看一眼，再开口：镜头停稳、铅笔稿画齐，再等一口气。接着讲同一张，就不用等 */
-      if (p.own) cur += LE.sketch.ready(S) + 0.6;
-      else cur += moved ? (S.stop ? 3.3 : 1.8) : was ? 0.45 : 0.9;
+      if (p.own) cur += LE.sketch.ready(S) + 0.6 + LE.glow.ready(sc);
+      else cur += (moved ? (S.stop ? 3.3 : 1.8) : was ? 0.45 : 0.9) + LE.glow.ready(sc);
+      S.cards = LE.glow.cards(scenes, P, si, cast[si]);
       const list = sc.beats || [];
+      fields(sc, ["title", "asks", "enter", "sketch", "stage", "knobs", "feeds", "beats"], `第 ${si + 1} 幕`);
       list.forEach((b, bi) => {
         if (typeof b === "string") b = { say: b };
+        fields(b, ["say", "on", "hold", "ask", "answer", "try", "for", "key"], `第 ${si + 1} 幕第 ${bi + 1} 句`);
+        asked(b, `第 ${si + 1} 幕第 ${bi + 1} 句`);
         const text = String(b.say || "").trim(),
           c = LE.charTimes(text, voice && voice.get(text));
         if (c.real) film.real = true;
@@ -646,9 +674,19 @@
           refs = [];
         for (const s of f.list) {
           const a = LE.parseAct(s),
-            nm = film.scenes[B.si].names;
-          if (a.id) a.id = called(nm, a.id);
-          if (a.args) a.args = a.args.map(x => called(nm, x));
+            nm = film.scenes[B.si].names,
+            bare = x => LE.glow.whose(film.scenes[B.si].cards, nm, x); // 只写了图里的一样东西，没写是哪张图上的
+          if (a.id) {
+            const one = nm.has(a.id) ? [] : bare(a.prop ? a.id + "." + a.prop : a.id);
+            if (one.length === 1) [a.id, a.prop] = [one[0].slice(0, one[0].indexOf(".")), one[0].slice(one[0].indexOf(".") + 1)];
+            else a.id = called(nm, a.id);
+          }
+          if (a.args)
+            a.args = a.args.flatMap((x, i) => {
+              if (nm.has(x) || ((a.verb === "note" || a.verb === "write") && i)) return [called(nm, x)];
+              const L = bare(x);
+              return L.length === 1 || (L.length && a.verb === "light") ? L : [called(nm, x)];
+            });
           a.t = f.t + a.after;
           a.room = Math.max(0.3, room - a.after);
           a.beat = B;
@@ -666,10 +704,12 @@
       /* 说到线稿上的哪个名字，哪个就亮。剧本自己写了 light 或 run 的，从那里起听剧本的 */
       const S = film.scenes[B.si],
         own = Math.min(...B.acts.filter(a => a.verb === "light" || a.verb === "run").map(a => a.t));
-      if (S.sk) {
-        const told = new Set(B.acts.filter(a => OWN.has(a.verb)).flatMap(a => (a.args || []).slice(0, a.verb === "note" || a.verb === "write" ? 1 : 99).concat(a.id || [])));
-        for (const h of LE.sketch.hear(S.sk, B.text)) {
-          const id = S.names.get(h.id);
+      if (S.sk || S.cards.length) {
+        const told = new Set(B.acts.filter(a => OWN.has(a.verb)).flatMap(a => (a.args || []).slice(0, a.verb === "note" || a.verb === "write" ? 1 : 99).concat(a.id || [], a.id && a.prop ? a.id + "." + a.prop : [])));
+        const used = new Uint8Array(B.text.length),
+          heard = (S.sk ? LE.sketch.hear(S.sk, B.text, used).map(h => Object.assign(h, { id: S.names.get(h.id) })) : []).concat(LE.glow.hear(S.cards, B.text, used));
+        for (const h of heard) {
+          const id = h.id;
           if (told.has(id)) continue;
           const t = Math.max(0, B.at(h.i) - LEAD);
           if (t > own - 0.05) continue;
@@ -679,8 +719,15 @@
           B.cues.push({ a: h.i, b: h.i + h.len, t, acts: [a] });
         }
       }
-      if (S.sk && B === S.beats[S.beats.length - 1]) acts.push({ src: "收灯", verb: "light", args: ["none"], t: B.t2 - 0.05, room: 1, beat: B, auto: true });
+      if ((S.sk || S.cards.length) && B === S.beats[S.beats.length - 1]) acts.push({ src: "收灯", verb: "light", args: ["none"], t: B.t2 - 0.05, room: 1, beat: B, auto: true });
       B.cues.sort((x, y) => x.a - y.a);
+    }
+    for (const S of film.scenes) {
+      const B = S.beats[0],
+        auto = (verb, args, t) => args.length && B && acts.push({ src: "换图", verb, args, t, room: 1, beat: B, auto: true });
+      auto("show", Object.keys(S.src.stage || {}).map(n => S.names.get(n)).filter(id => out.get(id) === S.plan.home), S.t0 + 0.1);
+      for (const id of S.plan.leave) out.set(id, S.plan.home);
+      auto("hide", S.plan.leave, S.t0 + 0.42);
     }
     acts.forEach((a, i) => (a.n = i));
     acts.sort((a, b) => a.t - b.t || a.n - b.n);
@@ -690,9 +737,11 @@
     const stay = new Map(),
       enters = new Set(),
       leaves = new Map(),
+      away = (stay.away = new Map()),
       early = new Map();
     const come = (id, t) => {
         if (!leaves.has(id) && !stay.has(id)) enters.add(id);
+        if (leaves.has(id)) away.set(id, (away.get(id) || []).concat([[leaves.get(id), t]])); // 走开的这一段，它的座位是空的
         if (!stay.has(id)) stay.set(id, [t, 1e9]);
         else stay.get(id)[1] = 1e9;
         leaves.delete(id);
@@ -702,6 +751,16 @@
         if (stay.has(id)) stay.get(id)[1] = t;
         else (stay.set(id, [-1, t]), early.set(id, t));
       };
+    /* 一开口就 hide、后面才 show 的，写的人是想让它晚点来：开场就别画，免得画好了又擦掉 */
+    for (const a of acts) {
+      if (a.verb !== "hide" || a.auto || !a.beat || a.t > a.beat.t0 + 0.35) continue;
+      const S = film.scenes[a.beat.si],
+        old = film.scenes[a.beat.si - 1];
+      if (a.beat !== S.beats[0]) continue;
+      const mine = new Set(S.names.values()),
+        had = new Set(old ? old.names.values() : []);
+      a.args = a.args.filter(id => !mine.has(id) || had.has(id) || !acts.some(x => x.verb === "show" && x.t > a.t && x.args.includes(id)));
+    }
     for (const a of acts) {
       if (a.verb === "show") for (const id of a.args) come(id, a.t);
       if (a.verb === "hide") for (const id of a.args) go(id, a.t);
@@ -735,6 +794,8 @@
       for (const p in props) o.tr[p] = new Track(props[p]);
       for (const p in spec)
         if (o.tr[p] && typeof spec[p] !== "object" && !(g.keep && g.keep.includes(p))) o.tr[p] = new Track(spec[p]);
+      const said = part.glow && later.get(id);
+      if (said && said.notes.length) Object.assign(o, { cap: LE.sketch.caption(said.notes, g) }).tr.cap = new Track("");
       if (film.ready) o.pos = new Pos(xy);
       film.objs.set(id, o);
       film.order.push(o);
@@ -744,9 +805,11 @@
     const later = new Map();
     for (const a of acts) {
       if (a.verb !== "note" && a.verb !== "write") continue;
-      const m = later.get(a.args[0]) || { notes: [], texts: [] };
-      m[a.verb === "note" ? "notes" : "texts"].push(a.text);
-      later.set(a.args[0], m);
+      for (const id of new Set([a.args[0], String(a.args[0]).split(".")[0]])) {
+        const m = later.get(id) || { notes: [], texts: [] };
+        m[a.verb === "note" ? "notes" : "texts"].push(a.text);
+        later.set(id, m);
+      }
     }
     for (const S of film.scenes) {
       const prev = film.scenes[S.i - 1],
@@ -761,6 +824,7 @@
           b = r && LE.box(film, r.o.g.pic === "card" ? r.o.id + ".pic" : ref, -1),
           out = film.scenes[p.up].place;
         S.lid = r && r.o;
+        if (S.lid && S.lid.openAt == null) S.lid.openAt = S.t0; // 头一回钻进这一格是什么时候
         pl = b ? { x: b.x, y: b.y, k: Math.min(b.w / film.fw, b.h / film.fh) * (r.o.g.pic === "card" ? 0.95 : 0.86), deep: out.deep + 1, up: out, name: r.o.spec.t || p.into, room: r.o.g.pic === "card" ? b : null } : { x: 0, y: H * 1.3 * (S.i + 1), k: 1, deep: 0 };
       } else if (p.way === "down") pl = { x: prev.place.x, y: prev.place.y + H * prev.place.k * 1.18, k: prev.place.k, deep: 0 };
       else {
@@ -789,7 +853,13 @@
           continue;
         } // 老演员换场：走过来，不重画
         spec.is = kind;
+        /* 竖着的屏幕窄，新画法改用小一号的版面，字才看得清 */
+        const Q = LE.parts[kind],
+          fit = film.tall && Q.glow && (Q.tall !== undefined ? Q.tall : Q.inline && Q.inline.w && { w: Q.inline.w, h: Math.round(Q.inline.h * 1.35) });
+        if (fit && !spec.w) Object.assign(spec, fit);
+        if (film.tall && kind === "knob") spec._tall = true;
         const o = film.spawn(id, spec, xy, S, pl.k * (+spec.size || 1));
+        o.z += (pl.deep || 0) * 10; // 钻进一格里画的，要压在那一格的上头，不然被卡片盖住
         if (!enters.has(id)) {
           stay.set(id, [S.t0, stay.has(id) ? stay.get(id)[1] : 1e9]);
           o.auto = true;
@@ -811,6 +881,9 @@
     film.ready = true;
     for (const S of film.scenes) if (S.plan.own && S.sk) LE.sketch.pencil(film, S, enters, acts);
     acts.sort((a, b) => a.t - b.t || a.n - b.n);
+    LE.glow.hold(film, acts);
+    LE.wireFeeds(film, note);
+    LE.wireKnobs(film, note);
 
     function where(at, id, loose, pl, S) {
       let p = Array.isArray(at) ? at : SLOTS[at];
@@ -894,23 +967,44 @@
           const r = T(id);
           if (r && r.o.sk && r.o.tr.ink) LE.sketch.wet(r.o, a.t); // 圈了它、抖了它，就算讲到了
         }
+      /* 图里的一个部位，管它在不在的是哪个旋钮。没有这种旋钮的要说出来，不能一声不吭把整张图藏了 */
+      const part = (r, what) => {
+        if (!r.key || !r.o.part.glow) return "";
+        if (r.o.tr[r.key + ".on"]) return r.key + ".on";
+        const g = (r.o.part.toggles && r.o.part.toggles(r.o)) || {};
+        if (g[r.key]) return g[r.key];
+        const can = [...new Set(Object.keys(r.o.tr).filter(k => /\.on$/.test(k)).map(k => k.slice(0, -3)).concat(Object.keys(g)))];
+        note("error", w, `“${a.src || a.verb}”：${r.o.id}（${r.o.is}）里的 ${r.key} 不能${what}；${can.length ? "能这么写的有：" + can.join(" ") : "它没有能单独藏的部位"}`);
+        return null;
+      };
       if (LE.verbs[a.verb]) LE.verbs[a.verb](film, a, { T, miss, note });
       else if (a.verb === "show")
         a.args.forEach((id, i) => {
           const r = T(id);
           if (!r) return miss(id);
+          const s = part(r, "单独出现");
+          if (s === null) return;
+          if (s) {
+            r.o.tr[s].put(a.t + i * 0.16, a.dur || (r.o.part.pace && r.o.part.pace[s]) || 0.6, 1);
+            return LE.glow.on(film, r.o, r.key, a.t + i * 0.16, a.beat);
+          }
           const d = a.dur || r.o.part.grow || 0.7;
           r.o.tr.appear.put(a.t + i * 0.16, d, 1, ease.linear);
           if (r.o.sk && r.o.tr.lit) {
             LE.sketch.light(r.o, a.t + i * 0.16, a.beat);
             LE.sketch.spread(r.o.sk, a.t); // 新来的也许正好能顶上断了的
           }
+          LE.sketch.tow(film, r.o, a.t + i * 0.16, true);
         });
       else if (a.verb === "hide")
         a.args.forEach(id => {
           const r = T(id);
           if (!r) return miss(id);
+          const s = part(r, "单独藏起来");
+          if (s === null) return;
+          if (s) return r.o.tr[s].put(a.t, a.dur || 0.5, 0);
           r.o.tr.appear.put(a.t, a.dur || 0.4, 0, ease.io);
+          LE.sketch.tow(film, r.o, a.t, false);
         });
       else if (a.verb === "move") {
         const r = T(a.args[0]);
@@ -964,6 +1058,7 @@
         for (const id of a.args) {
           const r = LE.find(film, id);
           if (r && r.o.sk && r.o.tr.lit) LE.sketch.light(r.o, a.t, a.beat);
+          else if (r && r.o.part.glow && r.key) LE.glow.on(film, r.o, r.key, a.t, a.beat);
         }
         a.args.forEach((id, i) =>
           T(id)
@@ -1002,9 +1097,30 @@
         o.first = Math.min(o.first, a.t);
         o.last = Math.max(o.last, a.beat.t2);
         let prop = a.prop;
+        if (o.is === "knob") {
+          LE.turnKnob(film, o, a, (lv, m) => note(lv, w, m));
+          continue;
+        }
+        /* “图.甲 30 4” 这种一次给两个数的，积木自己拆开 */
+        const many = !o.tr[prop] && o.part.split && o.part.split(o, prop, a.value);
+        if (many) {
+          const fed = many.map(([p]) => o.tr[p].fed).find(Boolean);
+          if (fed) {
+            note("error", w, `${a.id}.${prop} 是由“${fed}”算出来的，不能直接改：去拧前面那张图`);
+            continue;
+          }
+          for (const [p, v] of many) o.tr[p].put(a.t, a.dur || clamp(a.room, 0.5, 1.5), v, ease.io);
+          LE.glow.on(film, o, prop, a.t, a.beat);
+          continue;
+        }
         if (!o.tr[prop] && o.g.alias) {
           const [h, ...tl] = prop.split(".");
           prop = o.g.alias[prop] || [o.g.alias[h] || h, ...tl].join(".");
+        }
+        /* 只点了图里某一格的名字，没说改成几：那是要它亮，不是把它改成 1 */
+        if (a.bare && o.part.glow && !/\.on$/.test(prop) && LE.innerBox(o, prop, a.t, film)) {
+          LE.glow.on(film, o, prop, a.t, a.beat);
+          continue;
         }
         if (!o.tr[prop]) {
           const g = near(Object.keys(o.tr), prop);
@@ -1012,11 +1128,17 @@
             "error",
             w,
             `${a.id}（${o.is}）没有 ${a.prop || "这个"} 旋钮${g ? "，是不是 " + g : ""}；它有：${Object.keys(o.tr)
-              .filter(x => !["appear", "scale", "tint"].includes(x))
+              .filter(x => !["appear", "scale", "tint", "cap"].includes(x))
               .join(" ")}`,
           );
           continue;
         }
+        if (o.tr[prop].fed) {
+          note("error", w, `${a.id}.${a.prop} 是由“${o.tr[prop].fed}”算出来的，不能直接改：去拧前面那张图`);
+          continue;
+        }
+        if (o.sk && prop === "n" && a.value && o.sk.dead && o.sk.dead.has(o.id))
+          note("warn", w, `${o.spec.t || a.id} 这时候已经断了，画面上是虚的，又给它写了 ${a.value}，前后对不上：它还有别的来路，就把那条线也画出来`);
         const leaf = prop.split(".").pop(),
           nat = o.part.pace && (o.part.pace[prop] || o.part.pace[leaf]);
         const dur = a.dur || nat || clamp(a.room, 0.5, 1.5);
@@ -1028,6 +1150,8 @@
         }
         o.tr[prop].put(a.t, dur, a.value, o.part.ease && o.part.ease[leaf] ? ease[o.part.ease[leaf]] : ease.io);
         if (o.sk && o.tr.lit) LE.sketch.light(o, a.t, a.beat); // 线稿上的数变了，人也得看见是谁变了
+        else if (o.part.glow) LE.glow.set(film, o, prop, a);
+        LE.lightFed(film, o, a);
         if (o.part.ride && o.part.ride.prop === prop && o.spec.runner) {
           const q = T(o.spec.runner);
           if (q) {
@@ -1077,10 +1201,9 @@
     }
 
     /* 7. 会动的模型先整段算好，画的时候只查表 */
-    for (const o of film.order) {
-      for (const S of film.scenes) if (S.place === o.scene.place) o.last = Math.max(o.last, S.t1);
-      if (o.part.prepare) o.sim = o.part.prepare(o, film);
-    }
+    for (const o of film.order) for (const S of film.scenes) if (S.place === o.scene.place) o.last = Math.max(o.last, S.t1);
+    LE.prepare(film);
+    LE.checkFeeds(film);
 
     /* 8. 指名道姓的东西，真有吗？没有的，画面会退一步指着整个东西，所以一定要说出来 */
     const told = new Set(),
@@ -1095,9 +1218,14 @@
         ]),
       ]);
     for (const [a, { o, key }] of pointed) {
+      if (a.auto || (/^(show|hide)$/.test(a.verb) && o.tr[key + ".on"])) continue; // 灯是引擎自己加的，或者正要藏起来的，这会儿不在画面上也不算写错
       if (o.part.box && o.part.box(o, key, a.t)) continue;
-      const has = spots(o),
-        g = near(has.concat(Object.keys(o.g.alias || {})), key);
+      const has = spots(o);
+      if (has.includes(key)) {
+        tell(a.beat.where, `“${a.src || a.verb}”：${o.id}（${o.is}）的 ${key} 这时候不在画面上，点不亮它：先让它出现，或者换到它在的那一句`);
+        continue;
+      }
+      const g = near(has.concat(Object.keys(o.g.alias || {})), key);
       tell(
         a.beat.where,
         `“${a.src || a.verb}”：${o.id}（${o.is}）${has.length ? `没有叫 ${key} 的部位${g ? "，是不是 " + g : ""}；它有：${has.join(" ")}` : "没有能单独指的部位，直接写它的名字"}`,
@@ -1105,6 +1233,10 @@
     }
     for (const o of film.order) {
       const at = `第 ${o.scene.i + 1} 幕`;
+      if (o.sk && o.tr.n && !o.tr.n.fed && o.tr.n.k.every(k => !+k.to)) note("warn", at, `${o.spec.t || o.id} 上一直写着 0，从没变过：填上真数，这一幕用不着数就别写 n`);
+      for (const e of o.inner || [])
+        if (e && !film.scenes.some(S => S.place === o.scene.place && S.beats.some(b => LE.innerBox(e.n, e.key, b.t2))))
+          tell(at, `线 ${o.id}：${e.n.id} 里没有叫 ${e.key} 的一格；它有：${spots(e.n).concat(Object.keys(e.n.g.alias || {})).slice(0, 30).join(" ")}`);
       if (o.is === "link")
         for (const n of ["from", "to"]) {
           const r = o.spec[n],
@@ -1119,13 +1251,13 @@
     for (const B of film.beats)
       if (B.tryId) {
         const o = film.objs.get(B.tryId),
-          free = (!o || !o.part.poke) && film.scenes[B.si].sk;
+          free = (!o || !(o.part.poke || o.part.grab)) && film.scenes[B.si].sk;
         B.hint = free ? String(B.src.try) : String(B.src.try).replace(/^\S+\s*/, "") || "点一点画面试试";
         if (free) B.tryId = null; // 线稿上每样东西都能点，不用指定
-        else if (!o || !o.part.poke)
+        else if (!o || !(o.part.poke || o.part.grab))
           tell(
             B.where,
-            `try 后面先写一个能点的东西：tree、tank、flow、scale 都行；${o ? `${B.tryId} 是 ${o.is}，点不了` : `台上没有 ${B.tryId}`}`,
+            `try 后面先写一个能动手的东西：旋钮的名字，或者 tank、flow、scale、lanes；${o ? `${B.tryId} 是 ${o.is}，点不了，给它配一个旋钮（knobs）` : `台上没有 ${B.tryId}`}`,
           );
       }
     /* 此刻讲到哪一句、在哪一幕。换图路上还没开口，句子是上一句，幕已经是新的一幕 */
@@ -1142,12 +1274,20 @@
   };
 
   /* 一张台子的取景框：在上面讲的所有幕、所有东西、它们走到过的地方，全框进来，从头到尾就用这一个 */
+  const roomy = (o, p) => {
+    const cap = o.cap ? o.cap.h * o.k : 0; // 图底下记的那行字也要框进来
+    return { x: p[0], y: p[1] + cap / 2, w: o.g.w * o.k, h: o.g.h * o.k + cap };
+  };
   function frameOf(film, pl) {
     if (pl.room) return { x: pl.x, y: pl.y, w: pl.room.w * 1.03, h: pl.room.h * 1.05 }; // 钻进一格里：那一格的四条边也留在画面里
-    if (film.scenes.some(S => S.place === pl && S.sk)) return { x: pl.x, y: pl.y, w: film.fw * pl.k, h: film.fh * pl.k };
+    const sk = film.scenes.some(S => S.place === pl && S.sk) && { x: pl.x, y: pl.y, w: film.fw * pl.k, h: film.fh * pl.k };
     const list = film.order
-      .filter(o => o.scene.place === pl && !o.part.loose)
-      .flatMap(o => (o.pos ? o.pos.k.map(k => k.to || o.base) : [o.base]).map(p => ({ x: p[0], y: p[1], w: o.g.w * o.k, h: o.g.h * o.k })));
+      .filter(o => o.scene.place === pl && !o.part.loose && !(sk && o.sk))
+      .flatMap(o => (o.pos ? o.pos.k.map(k => k.to || o.base) : [o.base]).map(p => roomy(o, p)));
+    if (sk) {
+      const u = union([sk].concat(list));
+      return list.some(b => Math.abs(b.y - pl.y) + b.h / 2 > sk.h / 2 || Math.abs(b.x - pl.x) + b.w / 2 > sk.w / 2) ? { x: u.x, y: u.y, w: u.w * 1.03, h: u.h * 1.03 } : sk; // 线稿自己留好了边；同一张台子上还摆过别的图，才往外让
+    }
     if (!list.length) return { x: pl.x, y: pl.y, w: W * pl.k, h: H * pl.k };
     const u = union(list);
     return { x: u.x, y: u.y, w: Math.max(u.w * 1.1, W * 0.52 * pl.k), h: Math.max(u.h * 1.1, H * 0.52 * pl.k) };
@@ -1178,7 +1318,7 @@
       x = Math.max(right + 60 + half(A), P.x + half(P) + 60 + A.w / 2),
       dx = x - A.x;
     if (!dx) return;
-    S.place = { x: S.place.x + dx, y: S.place.y, k: 1 };
+    S.place = Object.assign({}, S.place, { x: S.place.x + dx }); // 别的照旧：少抄一样，后面找空地时就看不见这张台子
     for (const o of film.order) if (o.scene === S) o.base[0] += dx;
     for (const a of acts) if (a.to && a.beat === S.beats[0] && a.n === -1) a.to = [a.to[0] + dx, a.to[1]];
   }
@@ -1193,9 +1333,12 @@
     const both = (a, b) => {
       const p = stay.get(a.id) || [0, 1e9],
         q = stay.get(b.id) || [0, 1e9];
-      return Math.min(p[1], q[1]) - Math.max(p[0], q[0]) > 0.6;
+      const from = Math.max(p[0], q[0]),
+        to = Math.min(p[1], q[1]);
+      if ([a, b].some(o => (stay.away.get(o.id) || []).some(g => g[0] < from + 0.6 && g[1] > to - 0.6))) return false;
+      return to - from > 0.6;
     };
-    const box = o => ({ x: o.base[0], y: o.base[1], w: o.g.w * o.k, h: o.g.h * o.k });
+    const box = o => ({ x: o.base[0], y: o.base[1], w: o.g.w * o.k, h: (o.g.h + (o.cap ? 2 * o.cap.h : 0)) * o.k });
     let left = [];
     for (let it = 0; it < 80; it++) {
       left = [];

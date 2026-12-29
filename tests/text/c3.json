@@ -1,0 +1,6 @@
+{ "title": "并排", "one": "x", "scenes": [ { "title": "挨着站和满城跑", "asks": "规矩一样，怎么一边快一边慢？",
+  "sketch": { "rows": ["满城跑 只见邻居"], "nodes": {
+    "满城跑": { "is": "crowd", "n": 150, "stepName": "天", "steps": 40, "meet": 2, "states": { "没听说": { "tint": "mute" }, "在传": { "tint": "flow", "start": 3 } }, "rules": { "传话": "没听说 + 在传 -> 在传 : 0.2" } },
+    "只见邻居": { "is": "crowd", "n": 150, "stepName": "天", "steps": 40, "meet": 2, "near": 1, "states": { "没听说": { "tint": "mute" }, "在传": { "tint": "flow", "start": 3 } }, "rules": { "传话": "没听说 + 在传 -> 在传 : 0.2" } } } },
+  "knobs": { "第几天": { "from": 0, "to": 40, "at": 0, "step": 1, "drives": ["满城跑.now", "只见邻居.now"] } },
+  "beats": [ { "say": "同一句传话，两种走法。" }, { "say": "走到第十五天。", "on": { "第十五天": "第几天 15" }, "hold": 2 }, { "say": "走到头。", "on": { "走到头": "第几天 40" }, "hold": 2 } ] } ] }

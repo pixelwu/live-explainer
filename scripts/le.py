@@ -9,7 +9,8 @@
   uv run scripts/le.py build  课.lesson.json [-o 课.html] [--voice edge:zh-CN-YunyangNeural] [--rate -8%] [--silent] [--open]
   uv run scripts/le.py sheet  课.lesson.json [-o 课.png]      每句一格的总览图，一眼审完整课（要本机有 Chrome 系浏览器）
   uv run scripts/le.py thin   课.lesson.json [-o 课.web.html]  网页端用的薄壳：引擎从 CDN 取，只含剧本
-  uv run scripts/le.py bundle                                  把 engine/ 合成 dist/live-explainer.js
+  uv run scripts/le.py bundle                                  把 engine/ 合成 dist/live-explainer.js，把说明书和参考卡合成 dist/SKILL-all.md
+  uv run scripts/le.py skill  [-o 技能包.zip]                  打成能上传到 Gemini 等处的技能包：只带说明书、引擎和剧本，不带成品网页
 
 --voice 的写法：
   edge:<音色>          微软在线朗读，带逐词时刻（要联网）
@@ -17,7 +18,7 @@
   cmd:<命令>           任何别的配音程序。{txt} 是台词文件，{out} 是它该写出的音频文件
 最后一行标准输出永远是一段 JSON：{"ok":…, "out":…, "seconds":…, "issues":[…]}，供别的程序读。"""
 from __future__ import annotations
-import argparse, asyncio, base64, glob, hashlib, json, math, os, re, shlex, shutil, subprocess, sys, tempfile
+import argparse, asyncio, base64, glob, hashlib, json, math, os, re, shlex, shutil, subprocess, sys, tempfile, zipfile
 from html import unescape
 from pathlib import Path
 
@@ -130,16 +131,55 @@ async def voice_pack(lines, spec, rate, jobs=6):
 
 
 # ---------- 引擎与成品 ----------
+def slim(code: str) -> str:
+    """去掉注释和行首空白：要读的人去看 engine/，dist 只管小。一行一行地去，不碰语句，所以不会把程序改坏。"""
+    out, inside = [], False
+    for line in code.split("\n"):
+        s = line.strip()
+        if inside or s.startswith("/*"):
+            inside = "*/" not in s
+            s = "" if inside else s.split("*/", 1)[1].strip()
+        if not s or s.startswith("//"):
+            continue
+        out.append(re.sub(r"\s+// [^\"'`]*$", "", s))  # 行尾注释；后面带引号的不动，免得误伤字符串
+    return "\n".join(out) + "\n"
+
+
 def engine() -> str:
-    parts = sorted((ROOT / "engine").glob("0*.js"))
+    parts = sorted((ROOT / "engine").glob("[0-9]*.js"))
     if parts:
-        code = "\n".join(p.read_text(encoding="utf-8") for p in parts)
+        code = "/* Live Explainer · https://github.com/pixelwu/live-explainer · 由 engine/ 拼成，要读要改去那里 */\n" + slim("\n".join(p.read_text(encoding="utf-8") for p in parts))
         (ROOT / "dist").mkdir(exist_ok=True)
         f = ROOT / "dist" / "live-explainer.js"
         if not f.exists() or f.read_text(encoding="utf-8") != code:
             f.write_text(code, encoding="utf-8")
         return code
     return (ROOT / "dist" / "live-explainer.js").read_text(encoding="utf-8")
+
+
+def book() -> str:
+    """说明书加全部参考卡，合成一本。给只有聊天窗口、打不开子文件的 AI 用。"""
+    s = (ROOT / "SKILL.md").read_text(encoding="utf-8").rstrip()
+    first = ["example.md", "sketch.md", "knobs.md"]
+    cards = sorted((ROOT / "references").glob("*.md"), key=lambda p: (first.index(p.name) if p.name in first else 9, p.name))
+    for p in cards:
+        body = re.sub(r"^(#+ )", r"#\1", p.read_text(encoding="utf-8").strip(), flags=re.M) if p.name != "example.md" else p.read_text(encoding="utf-8").strip().replace("# ", "## ", 1)
+        s += f"\n\n---\n\n<!-- references/{p.name} -->\n\n{body}"
+    return s + "\n"
+
+
+def skill_zip(out: Path) -> dict:
+    """Gemini 等处收技能包：SKILL.md 要在最外层。成品网页一份就一两兆，不放进去。"""
+    engine()
+    names = ["SKILL.md", "README.md", "play.html", "dist/live-explainer.js", "scripts/le.py", "scripts/pack.rs", "templates/web.html"]
+    names += sorted(str(p.relative_to(ROOT)) for d, g in (("references", "*.md"), ("examples", "*.lesson.json")) for p in (ROOT / d).glob(g) if not p.name.startswith("._"))
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for n in names:
+            i = zipfile.ZipInfo(n, (2026, 1, 1, 0, 0, 0))  # 时间写死，同样的内容打出来一模一样
+            i.compress_type, i.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+            z.writestr(i, (ROOT / n).read_bytes())
+    big = max((ROOT / n).stat().st_size for n in names)
+    return {"ok": len(names) <= 100 and big <= 1 << 20, "out": str(out), "files": len(names), "biggest": big, "bytes": out.stat().st_size}
 
 
 js = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
@@ -193,7 +233,7 @@ def headless(page: Path, frag: str, *flags) -> str:
 
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument("cmd", choices=["check", "build", "sheet", "thin", "bundle"])
+    a.add_argument("cmd", choices=["check", "build", "sheet", "thin", "bundle", "skill"])
     a.add_argument("lesson", nargs="?", type=Path)
     a.add_argument("-o", "--out", type=Path)
     a.add_argument("--voice")
@@ -204,7 +244,10 @@ def main():
     o = a.parse_args()
     if o.cmd == "bundle":
         n = len(engine().encode())
+        (ROOT / "dist" / "SKILL-all.md").write_text(book(), encoding="utf-8")
         return print(json.dumps({"ok": True, "out": str(ROOT / "dist" / "live-explainer.js"), "bytes": n}, ensure_ascii=False))
+    if o.cmd == "skill":
+        return print(json.dumps(skill_zip(o.out or Path("live-explainer-skill.zip")), ensure_ascii=False))
     if not o.lesson:
         a.error("要给一份剧本")
     lesson = load(o.lesson)
@@ -242,7 +285,9 @@ def main():
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "a.html"
             p.write_text(html(lesson, None), encoding="utf-8")
-            headless(p, "#sheet", f"--window-size=1600,{150 + math.ceil(n / 4) * 292 + len(info.get('issues', [])) * 26}", f"--screenshot={out.resolve()}")
+            tall = 150 + math.ceil(n / 4) * 292 + len(info.get("issues", [])) * 26
+            real = re.search(r'data-sheet="(\d+)"', headless(p, "#sheet", f"--window-size=1600,{tall}", "--dump-dom"))  # 先问一声实际多高，免得底下留白或者截掉
+            headless(p, "#sheet", f"--window-size=1600,{real[1] if real else tall}", f"--screenshot={out.resolve()}")
     else:
         out = o.out or base.with_name(base.name + ".html")
         out.parent.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,7 @@
+[["      if (g.mode === \"bars\") for (const t of T) g.k = Math.min(g.k, (g.w - g.rw) / this.cols(o, t).w);","      for (let i = 0; g.mode === \"bars\" && i < 60 && T.some(t => this.cols(o, t).w > g.w - g.rw); i++) g.k *= 0.96; // 字的宽度缩不了，只能一点点试"],
+["        const L = hot(b.b.left, b.b.sn),\n","        const L = hot(b.b.left),\n          all0 = hot(b.b.sn),\n"],
+["        const all = `${b.b.sn} ${num(b.v0, 1)}${g.unit}`,\n","        frame(q, box(x0, ym - h / 2, x0 + b.v0 * z, ym + h / 2), { u: all0.u * (1 - sofar), c: all0.c }, { r: 8 });\n        const all = `${b.b.sn} ${num(b.v0, 1)}${g.unit}`,\n"],
+["`占 ${pct(gain / last)}`,\n","`占${g.S[g.S.length - 1].n} ${pct(gain / last)}`,\n"],
+["        for (const v of [c.from, c.to]) if (c.u > 0) q.line([[X(v), y + g.bh], [X(v), p.y1]], { c: \"lead\", w: 2.2, dash: [6, 9], a: clamp(c.u * 2 - 1), rough: 0 });\n",""],
+["      /* 还没切的，先用铅笔在条上标出要下刀的地方 */\n","      b.L.forEach((c, k) => {\n        for (const v of [c.from, c.to]) q.line([[X(v), y + g.bh], [X(v), this.piece(o, c, k).y1]], { c: \"lead\", w: 2.2, dash: [6, 9], a: clamp(c.u * 2 - 1), rough: 0 });\n      });\n      /* 还没切的，先用铅笔在条上标出要下刀的地方 */\n"],
+["{ s, al: \"left\", c: c.u > 0 ? \"ink\" : \"lead\", p: ready });\n        q.text(v, x + nw + 16, p.y1, { s, al: \"left\",","{ s, al: \"left\", c: c.u > 0 ? \"ink\" : \"lead\", p: ready, halo: h.u > 0 ? 0 : 9 });\n        q.text(v, x + nw + 16, p.y1, { s, al: \"left\", halo: 9,"]]

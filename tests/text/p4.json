@@ -1,0 +1,6 @@
+{ "title": "并排", "one": "x", "scenes": [
+ { "title": "放进线稿", "asks": "怎么读？",
+   "sketch": { "rows": ["原句 条款"], "nodes": { "原句": { "is": "passage", "text": "The book that you lent me last week is on the desk.",
+     "chunks": { "主语": "The book", "定语": "that you lent me last week", "谓语": "is", "表语": "on the desk" }, "arcs": ["定语 -> 主语 : 说的是哪本"], "main": ["主语", "谓语", "表语"], "means": { "主语": "在说一样东西", "定语": "哪一本", "谓语": "是", "表语": "在哪儿" } },
+    "条款": { "is": "passage", "text": "拖欠租金满两个月，或者擅自转租的，房东可以收回房子。", "chunks": { "欠租": "拖欠租金满两个月", "转租": "擅自转租", "收房": "房东可以收回房子" }, "if": ["欠租", "转租"], "join": "or", "then": "收房", "ok": { "欠租": 0, "转租": 0 } } } },
+   "beats": [ { "say": "主语先放着。" }, { "say": "收起来，再看条款。", "on": { "收起来": "原句.strip 1", "条款": "条款.转租.ok 1" }, "hold": 1.5 }, { "say": "都摆开。", "on": { "摆开": ["原句.split 1", "条款.split 1"] }, "hold": 1.5 } ] } ] }

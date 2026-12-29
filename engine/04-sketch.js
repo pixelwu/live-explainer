@@ -66,16 +66,24 @@
     for (const r of rows) for (const k of r) if (k && !boxes[k]) put(k, given[k]);
     for (const k in given) put(k, given[k]);
     const known = x => nodes.has(key(x)) || !!boxes[x];
+    /* “表.华东.线下”：线不接在整张图上，接在里面的那一格 */
+    const part = x => {
+      const i = x.indexOf("."),
+        h = i > 0 && !known(x) ? key(x.slice(0, i)) : "",
+        s = h && (nodes.get(h) || given[h]);
+      return s && typeof s === "object" && s.is && s.is !== "node" ? [h, x.slice(i + 1)] : [key(x), ""];
+    };
     const link = (a, b, kind, t, more) => {
       if (kind === "back") [a, b, kind] = [b, a, "go"];
-      [a, b] = [key(a), key(b)];
+      const [[A, pa], [B, pb]] = [part(String(a)), part(String(b))];
+      [a, b] = [A, B];
       put(a);
       put(b);
-      let id = a + ">" + b;
+      let id = a + (pa && "." + pa) + ">" + b + (pb && "." + pb);
       const n = (times.get(id) || 0) + 1;
       times.set(id, n);
       if (n > 1) id += "#" + n;
-      wires.push(Object.assign({ id, from: a, to: b, kind, t: t || "" }, more));
+      wires.push(Object.assign({ id, from: a, to: b, kind, t: t || "" }, pa ? { fromPart: pa } : null, pb ? { toPart: pb } : null, more));
     };
     for (const raw of [].concat(src.lines || [])) {
       if (raw && typeof raw === "object") {
@@ -116,6 +124,8 @@
       t: (b && b.t) || id,
       of: [].concat(Array.isArray(b) ? b : (b && b.of) || []).map(key),
       tint: b && b.tint,
+      wall: b && b.wall,
+      doors: b && b.doors,
     }));
     const inside = f => [...new Set(f.of.flatMap(k => (frames.some(x => x.id === k && x !== f) ? inside(frames.find(x => x.id === k)) : nodes.has(k) ? [k] : [])))];
     for (const f of frames) {
@@ -124,7 +134,14 @@
       if (!f.all.length) bad("error", `框“${f.id}”里没有东西：写成 "${f.id}": ["甲", "乙"]`);
     }
     for (const f of frames) f.deep = frames.filter(x => x !== f && x.all.length < f.all.length && x.all.every(k => f.all.includes(k))).length;
-    const sk = { nodes, wires, frames: frames.filter(f => f.all.length), key };
+    walls(frames, wires, key, bad);
+    for (const [k, s] of nodes) {
+      if (!s.gate) continue;
+      if (s.gate === "or") s.need = "any";
+      else if (s.gate !== "and") bad("error", `“${k}”的 gate 只有两种：and 是缺一不可，or 是有一个就行；写的是 ${s.gate}`);
+      if (wires.filter(w => w.to === k).length < 2) bad("warn", `“${k}”写了 gate，可通进来的线不到两条，说不上“都要”还是“有一个就行”`);
+    }
+    const sk = { nodes, wires, frames: frames.filter(f => f.all.length), key, head: x => part(x)[0] };
     const lost = rows.length ? [...nodes.keys()].filter(k => !rows.some(r => r.includes(k))) : [];
     if (lost.length) {
       bad("error", `rows 里没给 ${lost.join("、")} 留位置`);
@@ -133,6 +150,31 @@
     sk.grid = seats(rows.length ? rows : arrange(nodes, wires, src.dir), bad);
     return sk;
   };
+
+  /* 实墙隔开里外：穿墙的线，开了门的才过得去，没开门的停在墙上 */
+  function walls(frames, wires, key, bad) {
+    for (const f of frames) {
+      if (f.wall && !["solid", "dashed"].includes(f.wall)) bad("error", `框“${f.id}”的 wall 只有两种：solid 实墙，dashed 看得见但拦不住；写的是 ${f.wall}`);
+      const doors = new Map(
+        (Array.isArray(f.doors) ? f.doors.map(d => [d, ""]) : Object.entries(f.doors || {})).map(([d, t]) => {
+          const [a, b] = String(d).split(/\s*(?:<->|->|→|>)\s*/);
+          return [`${key(a)}>${key(b || "")}`, String(t === true ? "" : t)];
+        }),
+      );
+      if (f.wall === "solid")
+        for (const w of wires) {
+          const [a, b] = [f.all.includes(w.from) || w.from === f.id, f.all.includes(w.to) || w.to === f.id];
+          if (a === b) continue;
+          const d = [w.id, `${w.from}>${w.to}`, `${w.to}>${w.from}`].find(x => doors.has(x));
+          if (d == null) w.halt = f.id;
+          else {
+            w.door = { f: f.id, t: doors.get(d) };
+            doors.delete(d);
+          }
+        }
+      if (f.wall === "solid" || f.doors) for (const d of doors.keys()) bad("error", `框“${f.id}”的门开在 ${d}，可没有一条穿过它的线叫这个名字：lines 里先写 ${d.replace(">", " -> ")}${f.wall === "solid" ? "" : "，再给框写 \"wall\": \"solid\""}`);
+    }
+  }
 
   /* 没写 rows 的，照着线摆：一整圈就摆成圈；其余按离源头几步分列，同一家的挨在一起 */
   function arrange(nodes, wires, dir) {
@@ -397,7 +439,29 @@
       ? [b.x + q[0] + (side === "L" ? -gap : gap), b.y + q[1] + off]
       : [b.x + q[0] + off, b.y + q[1] + (side === "T" ? -gap : gap)];
   };
-  function routes(sk, P, easy) {
+  /* 接在某一格上的线，从那一格的高度（或那一列的位置）出图，这样图里图外是一笔直的。
+   * 格子离边还远，就走格线：格线上没有字，不会压着别的数 */
+  const portOf = (b, r) => {
+    const near = (gap, all) => gap < all * 0.1;
+    const y = near(b.w / 2 - Math.abs(r.x) - r.w / 2, b.w) || r.w > b.w * 0.55 ? r.y : r.y + r.h / 2,
+      x = near(b.h / 2 - Math.abs(r.y) - r.h / 2, b.h) || r.h > b.h * 0.55 ? r.x : r.x + r.w / 2;
+    return { L: [-b.w / 2, y], R: [b.w / 2, y], T: [x, -b.h / 2], B: [x, b.h / 2] };
+  };
+  function routes(sk, P0, easy) {
+    /* 一条线的两头各占多大：接在格子上的，出口换成那一格的 */
+    const ends = new Map(),
+      P = {
+        has: k => P0.has(k),
+        get: k => P0.get(k),
+        end(w, e) {
+          const b = P0.get(w[e]),
+            r = w[e + "Box"];
+          if (!r) return b;
+          const id = w.id + e;
+          if (!ends.has(id)) ends.set(id, Object.assign({}, b, { port: portOf(b, r) }));
+          return ends.get(id);
+        },
+      };
     const list = sk.wires.filter(w => P.has(w.from) && P.has(w.to) && w.from !== w.to);
     const sep = w => {
       const A = P.get(w.from),
@@ -434,13 +498,13 @@
       };
     for (const w of list)
       for (const end of ["from", "to"]) {
-        const k = w[end] + " " + sideOf(w, end);
+        const k = w[end] + (w[end + "Part"] ? "." + w[end + "Part"] : "") + " " + sideOf(w, end);
         (doors.get(k) || doors.set(k, []).get(k)).push([w, end]);
       }
     const off = new Map();
     for (const [k, L] of doors) {
       const flat = /[LR]$/.test(k),
-        b = P.get(k.slice(0, -2)),
+        b = P.get(L[0][0][L[0][1]]),
         far = ([w, e]) => P.get(w[e === "from" ? "to" : "from"])[flat ? "y" : "x"];
       L.sort((a, b) => far(a) - far(b));
       const gap = Math.min(L.some(x => x[1] === "to") ? 26 : 12, ((flat ? b.h : b.w) * 0.62) / L.length);
@@ -448,7 +512,7 @@
     }
     const done = [],
       tags = [],
-      nodes = [...P].filter(([, b]) => !b.of);
+      nodes = [...P0].filter(([, b]) => !b.of);
     /* 线上的字：默认放中间，撞到东西就沿着线挪一挪。挪不开的，说明这条线该换个走法 */
     const count = (id, end) => list.filter(w => w[end] === id).length;
     const tagSpot = (w, pts) => {
@@ -470,8 +534,8 @@
     };
     /* 先走短的、直的，长的再去绕它们 */
     for (const w of list.slice().sort((a, b) => Math.max(...sep(a)) - Math.max(...sep(b)))) {
-      const A = P.get(w.from),
-        B = P.get(w.to),
+      const A = P.end(w, "from"),
+        B = P.end(w, "to"),
         [sx, sy] = sep(w),
         a = off.get(w.id + "from"),
         b = off.get(w.id + "to"),
@@ -615,6 +679,24 @@
 
   const NOTE = 26,
     PIC = tall => (tall ? [196, 322] : [330, 186]); // 里面还有一张线稿的，画成一张小画
+  /* 新画法底下的那行小字：先按最长的一句把地方留好，讲到一半才不用挪图 */
+  SK.caption = function (notes, g) {
+    const fs = Math.max(NOTE, Math.round((g.fs || NOTE) * 0.95)),
+      jot = memoFold(fs, Math.max(320, g.w - 40));
+    return { fs, jot, h: Math.max(...notes.map(x => jot(x).length)) * fs * 1.3 + 16 };
+  };
+  const memoFold = (fs, max) => {
+    const memo = new Map();
+    return x => memo.get(x) || (memo.set(x, fold(String(x), fs, max)), memo.get(x));
+  };
+  SK.drawCaption = function (q, o, t) {
+    const m = o.tr.cap.mix(t),
+      { fs, jot, h } = o.cap,
+      st = { s: fs, wt: 600, c: "ink", halo: 7 },
+      y = o.g.h / 2 + h / 2 + 2;
+    if (m.from !== m.to && m.u < 0.25 && m.from) q.text(jot(m.from), 0, y, { ...st, a: 1 - m.u * 4 });
+    else if (m.to) q.text(jot(m.to), 0, y, { ...st, p: m.from !== m.to ? clamp((m.u - 0.1) / 0.8) : 1 });
+  };
   part("node", {
     z: 3,
     grow: 0.6,
@@ -636,13 +718,14 @@
         notes = [s.note].concat(s._notes || []).filter(Boolean).map(x => cut(String(x), NOTE, nm)),
         nh = notes.length ? Math.max(...notes.map(x => x.length)) * 34 + 10 : 0,
         nw = Math.max(0, ...notes.flat().map(l => LE.measure(l, NOTE))),
-        num = s.n != null ? 62 : 0,
-        bw = pic === "icon" ? 100 : pic === "card" ? pw[0] : Math.max(118, tw + 56, num ? 176 : 0),
+        num = s.n != null && pic !== "plain" ? 62 : 0,
+        nn = num ? LE.measure((s._fed ? "88888" : String(s.n)) + (s.unit || ""), 44) + 12 : 0,
+        bw = pic === "icon" ? 100 : pic === "card" ? pw[0] : Math.max(118, tw + 56, num ? 176 : 0, num ? LE.measure((s._fed ? "88888" : String(s.n)) + (s.unit || ""), 50) + 48 : 0),
         th = rows * fs * 1.28,
         bh = pic === "icon" ? 104 : pic === "card" ? pw[1] : th + num + (pic === "plain" ? 12 : 36),
-        lab = pic === "icon" || pic === "card" ? th + 10 : 0,
+        lab = pic === "icon" || pic === "card" ? th + 10 + num * 0.8 : 0,
         h = bh + lab + nh,
-        w = Math.max(bw, lab ? tw : 0, nw),
+        w = Math.max(bw, lab ? tw : 0, lab ? nn : 0, nw),
         ay = -h / 2 + bh / 2,
         dx = pic === "icon" ? 56 : bw / 2;
       return {
@@ -692,6 +775,13 @@
         else q.text(g.say(name.to), 0, y, { ...st, p: Math.min(p, u < 1 ? (u - 0.3) / 0.7 : 1) });
         return lit;
       };
+      const count = (y, size, p, lit, room) => {
+        const m = o.tr.n.mix(t),
+          dp = Math.max(...[m.from, m.to].map(x => (String(x).split(".")[1] || "").length)),
+          v = V(o, "n", t),
+          T = (o.tr.n.fed ? LE.kit.num(v, 1) : v.toFixed(dp)) + (o.spec.unit || "");
+        q.text(T, 0, y, { s: room ? Math.min(size, (size * room) / LE.measure(T, size)) : size, wt: 800, c: lit > 0.5 ? s.hue : "ink", a: clamp(p * 2 - 1), halo: room ? 0 : 8 });
+      };
       /* 名字下面垫一道荧光笔 */
       const swash = (y, lit) => {
         if (lit > 0) q.fill(Pen.rect(0, y + 3, g.tw + 22, g.th - 4, 10), { c: q.col(s.hue, "soft"), a: lit });
@@ -708,9 +798,10 @@
             one(s.hue, 1);
           }
           c.restore();
-          const y = -g.h / 2 + g.bh + g.lab / 2 + 2;
+          const y = -g.h / 2 + g.bh + g.lab / 2 + 2 + g.num * 0.4;
           swash(y, lit);
           words(y, clamp(p * 1.6 - 0.5), lit);
+          if (g.num) count(-g.h / 2 + g.bh + g.num * 0.4 + 4, 44, p, lit);
         } else if (g.pic === "plain") {
           swash(g.ay, lit);
           words(g.ay, p, lit);
@@ -723,19 +814,22 @@
             q.line(pts, { c: s.hue, w: 8.5 / thin, close: true, seed: sd, a: lit, rough: 1.6 / thin });
           }
           if (g.pic === "card") {
-            const y = -g.h / 2 + g.bh + g.lab / 2 + 2,
-              A = c.globalAlpha;
+            const y = -g.h / 2 + g.bh + g.lab / 2 + 2 + g.num * 0.4,
+              A = c.globalAlpha,
+              shut = o.openAt == null ? 0 : clamp((o.openAt - t) / 0.5 + 1);
+            /* 待会儿要钻进来细看的格子，先画个放大镜：空着一个大框，会让人以为漏画了 */
+            if (shut > 0 && !q.lead) {
+              const r = Math.min(g.bw, g.bh) * 0.13;
+              q.line(Pen.oval(-r * 0.3, g.ay - r * 0.3, r), { c: "mute", w: 5, close: true, p, a: 0.6 * shut });
+              q.line([[r * 0.45, g.ay + r * 0.45], [r * 0.9, g.ay + r * 0.9], [r * 1.35, g.ay + r * 1.35]], { c: "mute", w: 8, p, a: 0.6 * shut });
+            }
             c.globalAlpha = A * away;
             swash(y, lit);
             words(y, clamp(p * 1.6 - 0.5), lit);
+            if (g.num) count(-g.h / 2 + g.bh + g.num * 0.4 + 4, 44, p, lit);
             c.globalAlpha = A;
           } else words(g.ay + g.num / 2, clamp(p * 1.7 - 0.6), lit);
-          if (g.num) {
-            const m = o.tr.n.mix(t),
-              dp = Math.max(...[m.from, m.to].map(x => (String(x).split(".")[1] || "").length)),
-              v = V(o, "n", t);
-            q.text(v.toFixed(dp) + (o.spec.unit || ""), 0, g.ay - g.th / 2 + 2, { s: 50, wt: 800, c: lit > 0.5 ? s.hue : "ink", a: clamp(p * 2 - 1) });
-          }
+          if (g.num && g.pic === "box") count(g.ay - g.th / 2 + 2, 50, p, lit, g.bw - 24);
         }
       });
       const A = c.globalAlpha,
@@ -765,6 +859,16 @@
         c.restore();
       }
       cross(q, bx, by, 15, s.gone);
+      /* 几条线通进来，是缺一不可，还是有一个就行 */
+      if (o.spec.gate) {
+        const T = o.spec.gate === "or" ? "有一个就行" : "缺一不可",
+          w = LE.measure(T, 24) + 26,
+          x = -(g.pic === "icon" ? 62 : g.bw / 2) + w / 2 - 22,
+          y = -g.h / 2 - 8,
+          pts = Pen.rect(x, y, w, 38, 19);
+        q.solid(pts, { fill: q.col(s.lit > 0.5 ? s.hue : "ink", "soft"), c: s.out > 0.5 ? "mute" : "ink", w: 3, shade: 3, seed: 7, p: clamp(a * 2 - 1) });
+        q.text(T, x, y, { s: 24, c: s.out > 0.5 ? "mute" : "ink", p: clamp(a * 2 - 1) });
+      }
       c.restore();
     },
     tell: (o, t) => V(o, "t", t) + (V(o, "sub", t) ? "（" + V(o, "sub", t) + "）" : ""),
@@ -776,7 +880,7 @@
     world: true,
     grow: 0.5,
     overZ: 2.6,
-    make: s => ({ w: 0, h: 0, props: Object.assign(PROPS(), { word: s.t || "", w: 1 }), keep: ["from", "to", "kind"] }),
+    make: s => ({ w: 0, h: 0, props: Object.assign(PROPS(), { word: s.t || "", w: 1, pass: s.halt ? 0 : 1 }), keep: ["from", "to", "kind"] }),
     /* 整条线的中点附近：圈注、“问 AI”会来问 */
     span(o) {
       const p = o.path;
@@ -791,8 +895,48 @@
         [a, b, c, d] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
       return { x: (a + b) / 2, y: (c + d) / 2, w: b - a + 40 * o.k, h: d - c + 40 * o.k };
     },
-    /* 从谁的底边出去、进来的，那边的小字还没写出来，线就先伸过去接上 */
+    /* 接在某一格上的：那一格此刻在哪，线就接到哪 */
+    spot(o, end, t) {
+      const e = o.inner && o.inner[end];
+      if (!e) return null;
+      const b = LE.innerBox(e.n, e.key, t);
+      if (!b) return null;
+      const p = end ? o.path[o.path.length - 1] : o.path[0],
+        n = e.n.base,
+        [w, h] = [(e.n.g.w * e.n.k) / 2, (e.n.g.h * e.n.k) / 2],
+        pad = 5 * o.k,
+        flat = Math.abs(p[0] - n[0]) >= w - 1,
+        s = flat ? Math.sign(p[0] - n[0]) : Math.sign(p[1] - n[1]),
+        far = flat ? p[1] : p[0],
+        [c, r] = flat ? [b.y, b.h / 2 + pad] : [b.x, b.w / 2 + pad],
+        at = clamp(far, c - r, c + r);
+      return { b, pad, flat, p: flat ? [b.x + s * (b.w / 2 + pad), at] : [at, b.y + s * (b.h / 2 + pad)] };
+    },
     reaches(o, t) {
+      const pts = this.outer(o, t);
+      if (!o.inner) return pts;
+      const [a, b] = [this.spot(o, 0, t), this.spot(o, 1, t)],
+        go = (u, v) => [0, 0.25, 0.5, 0.75].map(k => [lerp(u[0], v[0], k), lerp(u[1], v[1], k)]);
+      let P = a ? this.lean(pts, a) : pts;
+      if (b) P = this.lean(P.slice().reverse(), b).reverse();
+      return [...(a ? go(a.p, P[0]) : []), ...P, ...(b ? go(b.p, P[P.length - 1]).reverse() : [])];
+    },
+    /* 那一格挪了位置，靠近它的这一段线跟着让过去，越远让得越少。不然线头要回头去够，会打个弯钩 */
+    lean(P, s) {
+      const i = s.flat ? 1 : 0,
+        d = s.p[i] - P[0][i];
+      if (Math.abs(d) < 1) return P;
+      const far = [0];
+      for (let k = 1; k < P.length; k++) far.push(far[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]));
+      const L = Math.min(far[far.length - 1] * 0.45, Math.max(120, Math.abs(d) * 2.2));
+      return P.map((p, k) => {
+        const u = clamp(1 - far[k] / L),
+          w = u * u * (3 - 2 * u) * d;
+        return i ? [p[0], p[1] + w] : [p[0] + w, p[1]];
+      });
+    },
+    /* 从谁的底边出去、进来的，那边的小字还没写出来，线就先伸过去接上 */
+    outer(o, t) {
       if (!o.slack) return o.path;
       const [a, b] = o.slack.map(e => {
         if (!e) return 0;
@@ -807,29 +951,40 @@
     draw(q, o, t, a, env) {
       if (!o.path) return;
       const s = look(o, t, env),
-        pts = this.reaches(o, t).map(p => [p[0] / o.k, p[1] / o.k]),
+        whole = this.reaches(o, t).map(p => [p[0] / o.k, p[1] / o.k]),
+        pass = V(o, "pass", t),
+        at = o.wallAt && whole.length - o.path.length + o.wallAt, // 穿墙的那一点
+        pts = pass >= 1 || !at ? whole : whole.slice(0, Math.max(2, Math.round(lerp(at, whole.length, pass)))),
+        shut = pass < 1 && !!at,
         kind = o.spec.kind,
         fat = (kind === "main" ? 9 : 5) * Math.pow(Math.max(0.2, V(o, "w", t)), 0.8),
         dash = kind === "weak" ? [14, 13] : null,
         both = kind === "both";
       const one = (p, w, c, hs) => {
-        const st = { c, w, dash, p, hs, head: kind !== "tie" && kind !== "stop" };
+        const st = { c, w, dash, p, hs, head: kind !== "tie" && kind !== "stop" && !shut };
         if (both) {
           const m = pts.length >> 1; // 两头带箭头的，从中间往两边长
           q.arrow(pts.slice(m), st);
           q.arrow(pts.slice(0, m + 1).reverse(), st);
         } else q.arrow(pts, st);
-        if (kind === "stop" && p > 0.9) {
+        if ((kind === "stop" || shut) && p > 0.9) {
           const e = pts[pts.length - 1],
-            d = pts[pts.length - 4],
+            d = pts[Math.max(0, pts.length - 4)],
             l = Math.hypot(e[0] - d[0], e[1] - d[1]) || 1,
             [x, y] = [((e[1] - d[1]) / l) * 17, (-(e[0] - d[0]) / l) * 17];
           q.line([[e[0] - x, e[1] - y], [e[0] + x, e[1] + y]], { c: q.lead ? "lead" : "bad", w: Math.max(6, w), rough: 0.6 });
         }
       };
+      if (at) this.door(q, o, whole, at, pass, a, t);
+      if (shut) q.line(whole.slice(pts.length - 1), { c: "lead", w: 3, dash: [4, 14], p: a, rough: 0 }); // 本来想去的地方
       const k = o.tr.lit.seg(t),
         rise = k.to > k.from && !(env.film.hand && env.film.hand.sk === o.sk);
+      const rings = o.inner
+        ? [0, 1].map(e => this.spot(o, e, t)).filter(s => s && s.b.w > 1).map(({ b, pad }) => Pen.rect(b.x / o.k, b.y / o.k, (b.w + pad * 2) / o.k, (b.h + pad * 2) / o.k, 12))
+        : [];
       layers(q, s, a, (p, lit) => {
+        for (const r of rings) q.line(r, { c: "ink", w: 4, close: true, p, seed: 9 });
+        if (lit > 0) for (const r of rings) q.line(r, { c: s.hue, w: 6, close: true, seed: 9, a: lit });
         one(p, fat, "ink", 20 + fat * 0.4);
         if (lit <= 0) return;
         const A = q.c.globalAlpha;
@@ -837,6 +992,29 @@
         one(rise ? lit : 1, fat + 5, s.hue, 30);
         q.c.globalAlpha = A;
       });
+    },
+    /* 墙上开的门：墙断开一截，两边立着门框 */
+    door(q, o, P, i, pass, a, t) {
+      if (pass <= 0) return;
+      const m = P[i],
+        up = o.wallUp, // 墙是竖着的，还是横着的
+        g = 25 * pass,
+        f = o.sk.by.get(o.scene.names.get(o.spec.door || o.spec.halt)),
+        [w, h] = up ? [30, g * 2] : [g * 2, 30],
+        A = q.c.globalAlpha;
+      q.c.globalAlpha = A * a;
+      q.fill(Pen.rect(m[0], m[1], w, h, 2), { c: "bg0", any: true });
+      for (const s of [-1, 1]) q.line(up ? [[m[0] - 13, m[1] + g * s], [m[0] + 13, m[1] + g * s]] : [[m[0] + g * s, m[1] - 13], [m[0] + g * s, m[1] + 13]], { w: 6, rough: 0.6, c: f && V(f, "out", t) > 0.5 ? "mute" : "ink" });
+      const T = o.spec.doorT;
+      if (T && up && f && f.pos) {
+        /* 门上的字写在门的上方；正好压着框的名字时，挪到墙外、线的下面 */
+        const F = [(f.pos.at(t)[0] - (f.g.w * f.k) / 2) / o.k, (f.pos.at(t)[1] - (f.g.h * f.k) / 2) / o.k, f.k / o.k],
+          tw = LE.measure(V(f, "t", t) || "", 29) * F[2],
+          hit = V(f, "t", t) && m[0] + LE.measure(T, 24) / 2 > F[0] + 24 * F[2] && m[0] - LE.measure(T, 24) / 2 < F[0] + 36 * F[2] + tw && Math.abs(m[1] - 48 - F[1] - 38 * F[2]) < 34;
+        if (hit) q.text(T, m[0] - 20, m[1] + 46, { s: 24, al: "right", halo: 7, p: pass });
+        else q.text(T, m[0], m[1] - 48, { s: 24, al: "center", halo: 7, p: pass });
+      } else if (T) q.text(T, up ? m[0] : m[0] + 40, up ? m[1] - 48 : m[1] - 26, { s: 24, al: up ? "center" : "left", halo: 7, p: pass });
+      q.c.globalAlpha = A;
     },
     /* 线上的字和断开的叉最后画，压在所有的线上面 */
     over(q, o, t, a, env) {
@@ -890,9 +1068,17 @@
       layers(q, s, a, (p, lit) => {
         if (!q.lead) q.fill(pts, { c: q.col(V(o, "tint", t), "soft"), a: 0.42 * p });
         if (lit > 0) q.fill(pts, { c: q.col(s.hue, "soft"), a: 0.5 * lit });
-        q.line(pts, { c: "ink", w: 3.6, close: true, seed: sd, p });
+        const wall = o.spec.wall;
+        q.line(pts, { c: "ink", w: wall === "solid" ? 5 : 3.6, close: true, seed: sd, p, dash: wall === "dashed" ? [20, 15] : null });
+        if (wall === "solid" && !q.lead) {
+          /* 实墙画成厚的：里外两道边，中间斜着排几笔 */
+          const inn = Pen.rect(0, 0, w - 22, h - 22, 18);
+          q.line(inn, { c: "ink", w: 2.6, close: true, seed: sd + 2, p });
+          const n = Math.min(pts.length, inn.length);
+          for (let i = 0; i < n * p; i += 2) q.line([pts[i], inn[(i + 1) % n]], { w: 2, c: "mute", rough: 0.3, a: 0.7 });
+        }
         if (lit > 0) q.line(pts, { c: s.hue, w: 6.5, close: true, seed: sd, a: lit });
-        q.text(V(o, "t", t), -w / 2 + 24, -h / 2 + 30, { s: 29, al: "left", wt: 750, p: clamp(p * 1.6 - 0.5) });
+        q.text(V(o, "t", t), -w / 2 + (wall ? 30 : 24), -h / 2 + (wall === "solid" ? 38 : 30), { s: 29, al: "left", wt: 750, p: clamp(p * 1.6 - 0.5) });
       });
       cross(q, w / 2 - 6, -h / 2 + 6, 15, s.gone);
     },
@@ -910,7 +1096,8 @@
         i = clamp(Math.floor((t - t0) / each), 0, hops.length - 1),
         u = clamp((t - t0) / each - i),
         h = hops[i],
-        path = h.back ? h.w.path.slice().reverse() : h.w.path,
+        all = h.back ? h.w.path.slice().reverse() : h.w.path,
+        path = h.stop ? all.slice(0, Math.max(2, h.back ? all.length - h.w.wallAt : h.w.wallAt)) : all,
         rest = 0.16;
       if (u < rest && i) {
         const p = hops[i - 1],
@@ -949,8 +1136,10 @@
   const HUES = new Set(["key", "flow", "bad", "ok"]);
   const obj = (sk, id) => sk.by.get(id);
   /* 第一次讲到：铅笔变成墨 */
+  const there = o => !o || o.is === "frame" || o.tr.appear.k[o.tr.appear.k.length - 1].to > 0;
   function wet(o, t, dur) {
     if (o.wet != null || !o.tr.ink) return;
+    if (o.is === "wire" && !(there(obj(o.sk, o.spec.from)) && there(obj(o.sk, o.spec.to)))) return; // 有一头还没出场，线先不来
     o.wet = t;
     if (o.tr.appear.at(t + 0.05) < 1) o.tr.appear.put(t, 0.2, 1, ease.linear);
     o.tr.ink.put(t, dur || 0.5, 1, ease.linear);
@@ -979,6 +1168,7 @@
   /* 点亮。一句话里点到的几样一起亮着，它们之间的线也亮；下一句点别的，这一句的才放开 */
   function light(o, t, B, hue, dur) {
     const sk = o.sk;
+    LE.glow.fresh(o.scene.place, t, B);
     if (sk.beat !== B) {
       dim(sk, t);
       sk.beat = B;
@@ -991,14 +1181,15 @@
       if (a && a.tr.ink) wet(a, t);
       wet(o, t, 0.5);
       if (b && b.tr.ink) wet(b, t + 0.35);
+      for (const e of o.inner || []) if (e) LE.glow.on(null, e.n, e.key, t, B, hue);
       if (a && a.is === "node" && !sk.on.has(a)) lamp(a, t, hue);
       lamp(o, t, hue, dur || 0.5);
-      if (b && b.is === "node" && !sk.on.has(b)) lamp(b, t + 0.35, hue);
+      if (b && b.is === "node" && !sk.on.has(b) && passes(o, t)) lamp(b, t + 0.35, hue);
       return;
     }
     if (o.is === "node" && o.wet == null) {
       /* 头一回讲到它：从已经讲过的那头，线先过来，它再亮 */
-      const come = sk.W.filter(w => w.spec.to === o.id && !(w.asked > t) && (obj(sk, w.spec.from) || {}).wet != null);
+      const come = sk.W.filter(w => w.spec.to === o.id && passes(w, t) && !(w.asked > t) && (obj(sk, w.spec.from) || {}).wet != null);
       for (const w of come) {
         wet(w, t, 0.45);
         lamp(w, t, hue, 0.45);
@@ -1007,26 +1198,33 @@
     }
     wet(o, t + late);
     lamp(o, t + late, hue, dur);
+    SK.bridge(sk, t, hue);
+  }
+  /* 两头都亮着，中间的线也亮 */
+  SK.bridge = function (sk, t, hue) {
+    const on = (w, e) => {
+      const o = obj(sk, w.spec[e ? "to" : "from"]);
+      return sk.on.has(o) || (o && o.part.glow && LE.glow.lit(o, w.inner && w.inner[e] && w.inner[e].key));
+    };
     for (const w of sk.W) {
-      const a = obj(sk, w.spec.from),
-        b = obj(sk, w.spec.to);
-      if (sk.on.has(w) || !sk.on.has(a) || !sk.on.has(b) || w.asked > t) continue;
+      if (sk.on.has(w) || !on(w, 0) || !on(w, 1) || w.asked > t) continue;
       wet(w, t, 0.45);
       lamp(w, t + 0.05, hue, 0.45);
     }
-  }
+  };
   SK.light = light;
   SK.wet = wet;
   SK.dim = dim;
 
   /* 断了一处，谁跟着断。默认缺一个来源就断；写了 need: "any" 的，全没了才断 */
+  const passes = (w, t) => !w.tr.pass || V(w, "pass", t) > 0.5; // 被墙挡住的线，等于没连上
   const carries = w => ["go", "main", "need"].includes(w.spec.kind), // 虚线只是有关联，断了不牵连
     src = w => w.spec[w.spec.kind === "need" ? "to" : "from"],
     dst = w => w.spec[w.spec.kind === "need" ? "from" : "to"];
   SK.fall = function (sk, cuts, t = 1e9) {
     const here = o => o.enterAt == null || o.enterAt <= t + 0.01, // 还没上场的，顶不上用
       N = sk.N.filter(here),
-      W = sk.W.filter(w => here(w) && [w.spec.from, w.spec.to].every(id => !obj(sk, id) || here(obj(sk, id))));
+      W = sk.W.filter(w => here(w) && passes(w, t + 0.7) && [w.spec.from, w.spec.to].every(id => !obj(sk, id) || here(obj(sk, id))));
     const dead = new Map([...cuts].map(id => [id, 0]));
     const boxed = id => sk.F.filter(f => dead.has(f.id) && f.spec.all.includes(id)).length > 0;
     for (let go = true; go; ) {
@@ -1074,6 +1272,7 @@
     if (a.args[0] === "none" || !a.args.length) {
       const sk = film.scenes[a.beat.si].sk;
       if (sk) dim(sk, a.t);
+      LE.glow.dim(film.scenes[a.beat.si].place, a.t);
       film.focus.push({ t: a.t, refs: null });
       return;
     }
@@ -1081,7 +1280,8 @@
       rest = [],
       here = film.scenes[a.beat.si].sk;
     for (const { o, key } of mine(film, a, api)) {
-      if (!o.sk || !o.tr.lit || key) rest.push(key ? o.id + "." + key : o.id);
+      if (o.part.glow) LE.glow.on(film, o, key || "", a.t, a.beat, hue);
+      else if (!o.sk || !o.tr.lit || key) rest.push(key ? o.id + "." + key : o.id);
       else if (a.auto && o.enterAt > a.t) continue; // 名字提前说到了，可它还没该上场
       else if (a.auto && o.sk.dead.has(o.id)) a.hue = "bad"; // 说到的是已经断了的：字幕标红，不点亮
       else {
@@ -1130,16 +1330,19 @@
     return out;
   };
   LE.verb("run", (film, a, api) => {
-    const L = mine(film, a, api)
-      .map(q => q.o)
-      .filter(o => o.sk && o.is !== "wire");
+    const M = mine(film, a, api),
+      L = M.map(q => q.o).filter(o => o.sk && o.is !== "wire");
     if (!L.length) return;
-    const sk = L[0].sk,
-      E = sk.W.map(w => ({ from: w.spec.from, to: w.spec.to, kind: w.spec.kind, w })),
+    const cells = new Set(M.filter(q => q.key).map(q => q.o.id + "." + q.key)), // 点名从哪一格走的，就走接在那一格上的线
+      fits = w => (w.inner || []).some(e => e && cells.has(e.n.id + "." + e.key)),
+      sk = L[0].sk,
+      E = sk.W.map(w => ({ from: w.spec.from, to: w.spec.to, kind: w.spec.kind, w })).sort((a, b) => fits(b.w) - fits(a.w)),
       path = SK.trail(E, L.map(o => o.id));
     if (path.no) return api.note("error", a.beat.where, `run：没有从 ${path.no.join(" 走到 ")} 的线`);
+    const wall = path.findIndex(h => !passes(h.e.w, a.t)); // 走到没开门的墙，就停在墙根
+    if (wall >= 0) path.length = wall + 1;
     if (!path.length) return api.note("error", a.beat.where, `run ${a.args[0]}：从它出去的线不止一条，或者没有，把要经过的几站都写上`);
-    const hops = path.map(h => ({ w: h.e.w, back: h.back, to: obj(sk, h.to) }));
+    const hops = path.map((h, i) => ({ w: h.e.w, back: h.back, to: obj(sk, h.to), stop: i === wall }));
     const n = hops.length,
       all = Array.from({ length: n * (a.times || 1) }, (_, i) => hops[i % n]),
       long = a.dur || clamp(a.beat.t1 - a.t, 0.62 * all.length, 1.5 * all.length),
@@ -1148,7 +1351,9 @@
     hops.forEach((h, i) => {
       const t = a.t + i * each;
       wet(h.w, t, each * 0.85);
-      lamp(h.w, t, "key", each * 0.85);
+      lamp(h.w, t, h.stop ? "bad" : "key", each * 0.85);
+      (h.w.inner || []).forEach((e, j) => e && LE.glow.on(film, e.n, e.key, t + (!!j === !h.back ? each * 0.85 : 0), a.beat)); // 从哪一格出发、走进哪一格，那一格也亮
+      if (h.stop) return void (h.w.shakes = h.w.shakes || []).push(t + each * 0.9);
       if (h.to.tr.ink) wet(h.to, t + each * 0.8);
       lamp(h.to, t + each * 0.85);
     });
@@ -1189,6 +1394,14 @@
     spread(sk, a.t);
     light(o, a.t + 0.25, a.beat, "ok");
   });
+  /* 在墙上开门、把门关上 */
+  for (const [name, to] of [["open", 1], ["shut", 0]])
+    each(name, (o, a, hue, api) => {
+      if (o.is !== "wire" || !o.wallAt) return api.note("error", a.beat.where, `${name} 后面写一根穿过实墙的线，像 ${name} 外面>里面；${o.id} 不是`);
+      light(o, a.t, a.beat, to ? "ok" : "bad");
+      o.tr.pass.put(a.t, a.dur || 0.7, to);
+      spread(o.sk, a.t);
+    });
   each("up", (o, a, hue) => {
     light(o, a.t, a.beat, hue);
     if (o.tr.badge) o.tr.badge.put(a.t + 0.1, 0.5, 1, ease.linear);
@@ -1201,16 +1414,18 @@
     const q = api.T(a.args[0]);
     if (!q) return api.miss(a.args[0]);
     const s = a.text;
-    if (!q.o.tr.sub) return api.note("error", a.beat.where, `note 只能记在线稿的东西上，${a.args[0]} 不行`);
-    light(q.o, a.t, a.beat);
-    q.o.tr.sub.put(a.t + 0.1, a.dur || clamp(s.length * 0.08, 0.4, 1.4), s, ease.linear);
+    const to = q.o.tr.sub || q.o.tr.cap;
+    if (!to) return api.note("error", a.beat.where, `note 只能记在线稿的东西和图上，${a.args[0]} 不行`);
+    if (q.o.tr.sub) light(q.o, a.t, a.beat);
+    else if (q.key) LE.glow.on(film, q.o, q.key, a.t, a.beat);
+    to.put(a.t + 0.1, a.dur || clamp(s.length * 0.08, 0.4, 1.4), s, ease.linear);
   });
 
   /* 换一种摆法，或者搬到下一张上细讲：同一样东西从老座位走到新座位，看得出是它 */
   LE.verb("twin", (film, a) => {
     const [o, q] = a.args.map(id => film.objs.get(id)),
       p = q.pos.at(a.t),
-      k = (q.k * q.tr.scale.at(a.t)) / o.k;
+      k = (q.k * q.tr.scale.at(a.t) * (q.sk ? 1 : q.g.w / o.g.w)) / o.k;
     if (q.tr.appear.at(a.t) <= 0) return void o.tr.appear.put(a.t, 0.6, 1, ease.linear);
     o.pos = new LE.Pos(p);
     o.pos.go(a.t, a.dur, o.base, 0);
@@ -1248,9 +1463,15 @@
     let t0 = S.t0 + lift(S);
     /* 画中画：外面那张一画出来，里面就有铅笔稿了，看得出这一格里还有东西 */
     if (p.way === "in" && S.lid) t0 = Math.min(t0, (S.lid.enterAt != null ? S.lid.enterAt : S.lid.tr.appear.k[S.lid.tr.appear.k.length - 1].a) + 0.7);
+    /* 头一回提到这扇门就是 open：开门之前它当然是关着的 */
+    for (const w of sk.W) {
+      const a = w.tr.pass && acts.find(a => (a.verb === "open" || a.verb === "shut") && (a.args || []).includes(w.id));
+      if (a && a.verb === "open") w.tr.pass.k[0].from = w.tr.pass.k[0].to = 0;
+    }
     for (const w of sk.W) w.asked = first(w.id, v => LE.verbs[v] || v === "show" || v === "mark");
     const twinOf = o => {
       const q = p.twins && film.objs.get(p.twins.get(o.id));
+      if (q && !q.sk && q.is === o.is && o.part.glow && p.leave.includes(q.id) && !enters.has(o.id)) return q; // 台上的那张图，缩到线稿里去
       return q && q.sk && q.is === "node" && o.is === "node" && !enters.has(o.id) && (old === q.sk || S.stop) ? q : null;
     };
     if (old) {
@@ -1269,8 +1490,8 @@
         o.enterAt = first(o.id, v => v === "show" || v === "morph");
         on.set(o.id, o.enterAt);
       } else if (twin) {
-        const t = old ? S.t0 + 0.3 : S.t0 + 1.7;
-        acts.push({ src: "搬过来", verb: "twin", args: [o.id, twin.id], t, dur: 1.1, room: 1, beat: S.beats[0], auto: true, moved: !!old, n: -1 });
+        const t = old || !twin.sk ? S.t0 + 0.3 : S.t0 + 1.7;
+        acts.push({ src: "搬过来", verb: "twin", args: [o.id, twin.id], t, dur: 1.1, room: 1, beat: S.beats[0], auto: true, moved: !!old || !twin.sk, n: -1 });
         on.set(o.id, t + 0.8);
       } else {
         const t = t0 + i * gap;
@@ -1283,12 +1504,27 @@
       if (!enters.has(w.id)) w.tr.appear.put(Math.max(on.get(w.spec.from) || 0, on.get(w.spec.to) || 0) + 0.32, 0.5, 1, ease.linear);
   };
 
+  /* 方框藏起来，接着它的线一起藏；两头都回来了，线才回来。自己单独写过 hide 的线不归这里管 */
+  SK.tow = function (film, o, t, back) {
+    if (!o.sk || o.is === "wire") return;
+    for (const w of o.sk.W) {
+      if (w.spec.from !== o.id && w.spec.to !== o.id) continue;
+      if (!back && there(w)) {
+        w.tr.appear.put(t, 0.4, 0, ease.io);
+        w.towed = true;
+      } else if (back && w.towed && there(film.objs.get(w.spec.from)) && there(film.objs.get(w.spec.to))) {
+        w.tr.appear.put(t + 0.3, 0.5, 1, ease.linear);
+        w.towed = false;
+      }
+      if (back && !o.tr.ink && [w.spec.from, w.spec.to].map(id => obj(o.sk, id)).every(x => x && there(x) && (x.wet != null || !x.tr.ink))) wet(w, t + 0.3); // 画出来的图没有“上墨”这回事，线得有人叫
+    }
+  };
+
   /* ═════ 五、和台词对上 ═════ */
   /* 说到线稿上的哪个名字，哪个就亮。长的名字先认，免得“小卖店”里的“店”抢了先 */
   const callings = (key, s) => [key, s.t, String(s.t || "").split(/[：:，,（(\n]/)[0], ...[].concat(s.aka || [])];
-  SK.hear = function (sk, text) {
+  SK.hear = function (sk, text, used = new Uint8Array(text.length)) {
     const words = [],
-      used = new Uint8Array(text.length),
       out = [];
     /* 一个字的名字容易认错（“水”和“水平”），不自动认；写进 aka 的，是剧本自己要的，照认 */
     const add = (id, L, also = []) => {
@@ -1317,14 +1553,15 @@
       const o = obj(sk, id);
       return o ? (o.tr.t ? V(o, "t", t) : o.spec.t || id) : id;
     };
-    const lines = sk.W.filter(w => w.tr.appear.at(t) > 0.5).map(w => `${name(w.spec.from)} ${SIGN[w.spec.kind] || "→"} ${name(w.spec.to)}${V(w, "word", t) ? `（${V(w, "word", t)}）` : ""}`),
+    const full = (w, e) => name(w.spec[e ? "to" : "from"]) + (w.inner && w.inner[e] ? "里的" + w.inner[e].key : ""),
+      lines = sk.W.filter(w => w.tr.appear.at(t) > 0.5).map(w => `${full(w, 0)} ${SIGN[w.spec.kind] || "→"} ${full(w, 1)}${V(w, "word", t) ? `（${V(w, "word", t)}）` : ""}`),
       alone = sk.N.filter(n => n.tr.appear.at(t) > 0.5 && !sk.W.some(w => w.spec.from === n.id || w.spec.to === n.id)).map(n => name(n.id)),
       gone = [...sk.N, ...sk.W].filter(o => o.tr.gone && V(o, "gone", t) > 0.5).map(o => (o.is === "wire" ? name(o.spec.from) + "到" + name(o.spec.to) + "的线" : name(o.id)));
     return lines.concat(alone.length ? [alone.join("、")] : [], sk.F.map(f => `${f.spec.t}：${f.spec.all.map(name).join("、")}`), gone.length ? ["被拿掉的：" + gone.join("、")] : []).join("；");
   };
 
   /* ═════ 六、自己动手：点一样东西，看它从哪来、通向哪；拿掉它，看谁跟着断 ═════ */
-  SK.kin = function (sk, id) {
+  SK.kin = function (sk, id, t = 1e9) {
     const rel = new Map();
     const walk = (way, end, start) => {
       const q = [id];
@@ -1332,6 +1569,7 @@
       while (q.length) {
         const x = q.shift();
         for (const w of sk.W) {
+          if (!passes(w, t)) continue;
           const both = w.spec.kind === "both" || w.spec.kind === "tie";
           const [e, s] = w.spec.kind === "need" ? [start, end] : [end, start];
           const y = w.spec[s] === x ? w.spec[e] : both && x === id && w.spec[e] === x ? w.spec[s] : null;
@@ -1352,7 +1590,7 @@
   SK.pick = function (film, sk, x, y, t) {
     let best = null;
     for (const o of sk.N) {
-      if (o.tr.appear.at(t) < 0.5) continue;
+      if (o.tr.appear.at(t) < 0.5 || (o.part.glow && !sk.W.some(w => [w.spec.from, w.spec.to].includes(o.id)))) continue; // 没连着线的画法，拿掉它没有意思
       const b = LE.box(film, o.id, t),
         p = 10 * o.k;
       if (Math.abs(x - b.x) < b.w / 2 + p && Math.abs(y - b.y) < b.h / 2 + p) best = o;
@@ -1360,32 +1598,72 @@
     return best;
   };
 
+  /* 图里的某一格此刻在哪。给了 film，o 是还没上台的草样，返回图自己的坐标；没给，返回世界坐标；没有这一格返回 null */
+  LE.innerBox = function (o, key, t, film) {
+    let b = null;
+    try {
+      if (film && o.part.prepare) o.sim = o.part.prepare(o, film);
+      const k = (o.g.alias && o.g.alias[key]) || key;
+      b = (o.part.plug && o.part.plug(o, k, t)) || (o.part.box && o.part.box(o, k, t));
+    } catch (e) {}
+    if (!b || film) return b;
+    const p = o.pos.at(t),
+      z = o.k * o.tr.scale.at(t);
+    return b.world ? b : { x: p[0] + b.x * z, y: p[1] + b.y * z, w: b.w * z, h: b.h * z };
+  };
+
   /* ═════ 七、上台 ═════ */
   SK.stage = function (film, S, seen) {
     const sk = S.sk,
       pl = S.place,
       size = new Map(),
-      made = new Map();
+      made = new Map(),
+      rest = [...sk.grid.seat].filter(([k]) => sk.nodes.get(k).is !== "knob"),
+      lone = !film.tall && rest.every(([, q]) => q.r0 === 0);
     for (const [key, s0] of sk.nodes) {
       const uid = S.names.get(key),
         kind = LE.parts[s0.is] ? s0.is : "node",
-        spec = Object.assign(kind === "flow" ? { w: 760, h: 320 } : {}, s0, { is: kind, _tall: film.tall }),
+        roomy = lone && LE.parts[kind].lines,
+        fits = roomy ? Object.assign({}, LE.parts[kind].inline, { w: rest.length < 3 ? 860 : 700, h: rest.length < sk.nodes.size ? 580 : 700 }) : LE.parts[kind].inline, // 新画法放进线稿时用多大；一行行往下写的，上下没有别人就让它长高，字才不会挤小
+        spec = Object.assign(kind === "flow" ? { w: 760, h: 320 } : {}, fits, fits && kind !== "knob" ? { t: key } : null, s0, { is: kind, _tall: film.tall }),
         more = seen.get(uid);
       if (more) Object.assign(spec, { _notes: more.notes, _texts: more.texts });
       const g = LE.parts[kind].make(spec, uid),
-        z = +spec.size || (kind === "node" || kind === "flow" ? 1 : 0.62),
+        z = +spec.size || (kind === "node" || kind === "flow" || fits ? 1 : 0.62),
         port = g.port && Object.fromEntries(Object.entries(g.port).map(([k, p]) => [k, [p[0] * z, p[1] * z]]));
-      size.set(key, { w: g.w * z, h: g.h * z, ay: (g.ay || 0) * z, port });
+      const cap = more && more.notes.length && LE.parts[kind].glow ? SK.caption(more.notes, g).h : 0;
+      size.set(key, { w: g.w * z, h: (g.h + 2 * cap) * z, ay: (g.ay || 0) * z, port });
       made.set(key, { uid, spec, g, z });
     }
     for (const w of sk.wires) {
       const more = seen.get(S.names.get(w.id));
       w.tag = [w.t].concat(more ? more.texts : []).reduce((a, b) => (tagW(b) > tagW(a) ? b : a), "");
     }
+    /* 线要接的那一格，在图里占哪一块 */
+    for (const w of sk.wires)
+      for (const e of ["from", "to"]) {
+        const m = w[e + "Part"] && made.get(w[e]);
+        if (!m) continue;
+        const o = { id: m.uid, is: m.spec.is, spec: m.spec, part: LE.parts[m.spec.is], g: m.g, scene: S, tr: {} },
+          props = Object.assign({ appear: 1, scale: 1 }, m.g.props);
+        for (const p in props) o.tr[p] = new LE.Track(props[p]);
+        const b = LE.innerBox(o, w[e + "Part"], 0, film);
+        if (b) w[e + "Box"] = { x: b.x * m.z, y: b.y * m.z, w: b.w * m.z, h: b.h * m.z };
+      }
     let L = SK.lay(sk, size, { x: 0, y: 0, w: film.fw - 60, h: film.fh - 52 });
     if (film.tall) {
-      const g = sk.grid;
-      sk.grid = { K: g.R, R: g.K, N: g.R, seat: new Map([...g.seat].map(([k, q]) => [k, { c0: q.r0, c1: q.r1, r0: q.c0, r1: q.c1 }])) };
+      /* 横竖对调。旋钮不跟着转，它一直躺在图的下面 */
+      const g = sk.grid,
+        dial = [...g.seat.keys()].filter(k => made.get(k).spec.is === "knob"),
+        rest = [...g.seat].filter(([k]) => !dial.includes(k)),
+        K = Math.max(1, ...rest.map(([, q]) => q.r1)),
+        seat = new Map(rest.map(([k, q]) => [k, { c0: q.r0, c1: q.r1, r0: q.c0, r1: q.c1 }]));
+      /* 占了好几格的，对调后还是那几格；空出来的行收掉，不然旋钮离图老远 */
+      const cuts = [...new Set([...seat.values()].flatMap(q => [q.r0, q.r1]))].sort((a, b) => a - b);
+      for (const q of seat.values()) Object.assign(q, { r0: cuts.indexOf(q.r0), r1: cuts.indexOf(q.r1) });
+      const R = Math.max(1, cuts.length - 1);
+      dial.forEach((k, i) => seat.set(k, { c0: 0, c1: K, r0: R + i, r1: R + i + 1 }));
+      sk.grid = { K, R: R + dial.length, N: K, seat };
       const T = SK.lay(sk, size, { x: 0, y: 0, w: film.fw - 60, h: film.fh - 52 });
       if (T.s > L.s) L = T;
       else sk.grid = g;
@@ -1402,17 +1680,29 @@
     };
     sk.F = sk.frames.map(f => {
       const b = L.at.get(f.id),
-        o = add(S.names.get(f.id), { is: "frame", t: f.t, tint: f.tint, all: f.all.map(x => S.names.get(x)) }, b.p, k);
+        o = add(S.names.get(f.id), { is: "frame", t: f.t, tint: f.tint, wall: f.wall, all: f.all.map(x => S.names.get(x)) }, b.p, k);
       Object.assign(o.g, { w: b.w, h: b.h });
       return o;
     });
     sk.N = [...made].map(([key, m]) => add(m.uid, m.spec, L.at.get(key).p, k * m.z, m.g));
     sk.W = sk.wires.map(w => {
-      const o = add(S.names.get(w.id), { is: "wire", from: S.names.get(w.from), to: S.names.get(w.to), kind: w.kind, t: w.t }, [0, 0], k),
+      const o = add(S.names.get(w.id), { is: "wire", from: S.names.get(w.from), to: S.names.get(w.to), kind: w.kind, t: w.t, halt: w.halt, door: w.door && w.door.f, doorT: w.door && w.door.t }, [0, 0], k),
         r = L.wires.get(w.id);
+      if (w.fromPart || w.toPart) o.inner = [["from", w.fromPart], ["to", w.toPart]].map(([e, p]) => (p ? { n: sk.by.get(S.names.get(w[e])), key: p } : null));
       if (r) {
         o.path = r.pts.map(to);
         o.tagAt = r.tag && to(r.tag);
+        /* 这根线在哪一点穿过墙 */
+        const F = (w.halt || w.door) && L.at.get(w.halt || w.door.f);
+        if (F) {
+          const inside = p => Math.abs(p[0] - F.p[0]) < (F.w * L.s) / 2 && Math.abs(p[1] - F.p[1]) < (F.h * L.s) / 2,
+            i = r.pts.findIndex((p, j) => j && inside(p) !== inside(r.pts[j - 1]));
+          if (i > 0) {
+            const dx = Math.abs(Math.abs(r.pts[i][0] - F.p[0]) - (F.w * L.s) / 2),
+              dy = Math.abs(Math.abs(r.pts[i][1] - F.p[1]) - (F.h * L.s) / 2);
+            Object.assign(o, { wallAt: i, wallUp: dx < dy });
+          }
+        }
         const ends = [[o.spec.from, r.pts[0]], [o.spec.to, r.pts[r.pts.length - 1]]].map(([id, p]) => {
           const n = sk.by.get(id),
             d = n && n.g.slack && n.g.slack * n.k;

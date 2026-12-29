@@ -1,0 +1,10 @@
+[["cw = clamp((W - rw - gap) / n, 40, X ? 236 : 220)","cw = clamp((W - rw - gap) / n, 40, 250)"],
+["const trip = (vals, pts, u, dir, b, i, j, m, h, vis) => {","const trip = (vals, pts, u, dir, b, i, j, two, m, h, vis) => {"],
+["        lanes(b, pn, m, rest * vis);","        lanes(b, two, m, rest * vis);"],
+["uR(i), 0, box(P.sx, P.y[i], P.sx + cw, P.y[i + 1]), i, -1, top(S.R)","uR(i), 0, box(P.sx, P.y[i], P.sx + cw, P.y[i + 1]), i, -1, S.R[i], top(S.R)"],
+["box(P.x[j], P.sy, P.x[j + 1], P.sy + ch), -1, j, top(S.C)","box(P.x[j], P.sy, P.x[j + 1], P.sy + ch), -1, j, S.C[j], top(S.C)"],
+["Math.min(uT, 0.86), 1, end, -1, -1, T, { u: 0 }, 1);","Math.min(uT, 0.86), 1, end, -1, -1, S.T, T, { u: 0 }, 1);"],
+["uT, 0, end, -1, -1, T, hot(\"总计\"), 1);","uT, 0, end, -1, -1, S.T, T, hot(\"总计\"), 1);"],
+["z = { s: 26, c: \"key\", p: (1 - ramp(0.8, 1, m.u)) * clamp(m.u * 6) };","z = { s: 26, c: \"key\", p: (1 - ramp(0.75, 1, m.u)) * clamp(m.u * 6) }; // 送到门口就收，不压着合计"],
+["lerp(cx[j], col.x, e), cy[i] - ch * 0.3, z);","lerp(cx[j], P.X, e), cy[i] - ch * 0.3, z);"],
+["cx[j] + cw * 0.28, lerp(cy[i], row.y, e), z);","cx[j] + cw * 0.28, lerp(cy[i], P.Y, e), z);"]]

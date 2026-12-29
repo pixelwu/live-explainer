@@ -1,0 +1,12 @@
+{ "title": "passage 压力", "one": "x", "scenes": [
+ { "title": "跨行的弧线", "asks": "这么长怎么读？",
+   "stage": { "句子": { "is": "passage", "t": "考研真题里的一句", "text": "What the study really shows, although few people noticed it at the time, is that children who sleep less tend to do worse at school, not because they are lazy but because they are tired.",
+     "chunks": { "主语从句": "What the study really shows", "让步": "although few people noticed it at the time", "系动词": "is", "表语从句": "that children who sleep less tend to do worse at school", "定语": "who sleep less", "原因": ["not because they are lazy", "but because they are tired"] },
+     "main": ["主语从句", "系动词", "表语从句"],
+     "arcs": ["定语 -> 表语从句 : 哪些孩子", "原因 -> 表语从句 : 解释为什么更差", "让步 -> 系动词 : 插进来的一句"] } },
+   "beats": [ { "say": "先看全句。" }, { "say": "收起来。", "on": { "收起来": "句子.strip 1" }, "hold": 1.5 }, { "say": "再摆开。", "on": { "摆开": "句子.split 1" }, "hold": 1.5 } ] },
+ { "title": "古文", "asks": "为什么乐？", "stage": { "古文": { "is": "passage", "text": "先天下之忧而忧，后天下之乐而乐。", "chunks": { "先忧": "先天下之忧而忧", "后乐": "后天下之乐而乐", "忧": "忧#2", "乐": { "of": "乐#2", "tint": "flow" } }, "means": { "先忧": "别人还没愁，他先愁", "后乐": "别人都乐了，他才乐", "忧": "动词：发愁", "乐": "动词：快乐" }, "arcs": ["后乐 -> 先忧 : 一前一后对着说"] } },
+   "beats": [ { "say": "两句对着说。" }, { "say": "摆开看。", "on": { "摆开": "古文.split 1" }, "hold": 1.5 }] },
+ { "title": "命令", "asks": "这串字母是什么？", "stage": { "命令": { "is": "passage", "text": "tar -xzf backup.tar.gz -C /data", "chunks": { "干什么": "tar", "怎么干": "-xzf", "对谁干": "backup.tar.gz", "放到哪": "-C /data" }, "means": { "干什么": "打包和拆包的工具", "怎么干": "x 拆开，z 解压，f 后面跟文件名", "对谁干": "要拆的那个包", "放到哪": "不写就拆在当前文件夹" }, "arcs": ["怎么干 -> 对谁干 : f 要的就是它"] } },
+   "beats": [ { "say": "四块。" }, { "say": "摆开看。", "on": { "摆开": "命令.split 1" }, "hold": 1.5 }] }
+] }

@@ -1,0 +1,4 @@
+[["      const { hi, lo } = o.sim,\n        g = o.g;\n      return -g.w / 2 + g.rw + 8 + ((v - lo) / (hi - lo)) * (g.w - g.rw - 16);","      const g = o.g;\n      return -g.w / 2 + g.rw + 8 + ((v - g.lo) / (g.hi - g.lo)) * (g.w - g.rw - 16);"],
+["        { hi, k } = o.sim,\n        sh =","        { hi, k } = g,\n        sh ="],
+["      o.sim = { hi, lo, k: 1 };\n      if (g.mode === \"bars\") for (const t of T) o.sim.k = Math.min(o.sim.k, (g.w - g.rw) / this.cols(o, t).w);\n      return o.sim;","      Object.assign(g, { hi, lo, k: 1 });\n      if (g.mode === \"bars\") for (const t of T) g.k = Math.min(g.k, (g.w - g.rw) / this.cols(o, t).w);"],
+["return Object.assign(D, { w: W, h: th + hd","return Object.assign(D, { hi: 1, lo: 0, k: 1, w: W, h: th + hd"]]
