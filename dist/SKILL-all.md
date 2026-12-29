@@ -131,7 +131,8 @@ mark 甲 [under|cross] · shake 甲      手画一个圈、底线、叉；抖一
 ```
 课  { "title": "写成他会问的一句话", "one": "看完只记这一句", "terms": ["专业词"],
       "voice": 不写=自动找声音 | "gemini"=在 Gemini 画布里 | "none"=不出声,
-      "theme": "paper" 白天（默认）| "night" 黑夜 | "auto" 跟着他的系统；看的人随时能按 N 或 T 换
+      "theme": "night" 黑夜（本机默认）| "paper" 白天 | "auto" 跟着他的系统；看的人随时能按 N 或 T 换
+      "source": "用户原始输入文字（Markdown/纯文本，可选；长文本优先用 build --source 传入）",
       "recap": { "道理": "…", "要记住的词": ["词：半句漏了会错在哪"],
                  "成立前提与盲区": ["哪一条松了，结论就不灵"], "看完就放下的例子": "…" },      真没有的那栏不写
       "scenes": [ 幕 ] }
@@ -175,10 +176,13 @@ mark 甲 [under|cross] · shake 甲      手画一个圈、底线、叉；抖一
 
 ```bash
 LE=~/.agents/skills/live-explainer/scripts/le.py   # 换成本技能实际所在的目录
-uv run $LE check 课.lesson.json          # 只体检，马上出结果。改到没有 ✗
-uv run $LE build 课.lesson.json --open   # 配音，打包成一个离线 HTML，打开
-uv run $LE sheet 课.lesson.json          # 每句一格的总览图，加 --silent 不配音。你能看图就看：太挤、太小、字叠在一起，体检报不全
+uv run $LE check 课.lesson.json                    # 只体检，马上出结果。改到没有 ✗
+uv run $LE build 课.lesson.json --source 原文.md --open  # 配音、注入原始资料并归档打开
+uv run $LE sheet 课.lesson.json                    # 每句一格的总览图，加 --silent 不配音。你能看图就看：太挤、太小、字叠在一起，体检报不全
 ```
+
+- **统一归档与日期命名**：`build` 不传 `-o` 时，默认按 `~/Documents/live-explainer/YYYY-MM-DD_标题.html` 自动归档（同日重名补 `-2`），并把剧本与原文备份进同目录 `_src/`。除非用户明确指定别的位置，不要自己传 `-o` 把成品丢进临时目录。
+- **保留原始输入文字**：把用户发来的原始文字/材料原样存成 `.source.md`（或直接指向用户给的文件）传给 `--source`（若与剧本同名 `课.source.md` 也会自动识别；很短的提问也可直接写进剧本顶层 `source` 字段），不要删改原文。总览页右上角会自动出现「原始资料」按钮，点击后以 Markdown 渲染展示。
 
 默认男声云扬；换声音写 `--voice edge:zh-CN-XiaoxiaoNeural`，或接别家的程序 `--voice "cmd:命令 {txt} {out}"`；连不上配音也会出片。给程序用：最后一行输出是 JSON，加 `--strict` 则体检有错就以 2 退出。
 

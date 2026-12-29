@@ -486,6 +486,7 @@ src,
 title: src.title || "未命名",
 one: src.one || "",
 recap: src.recap || null,
+source: typeof src.source === "string" ? src.source : "",
 issues,
 scenes: [],
 beats: [],
@@ -6475,6 +6476,127 @@ if (html) d.innerHTML = html;
 return d;
 };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const renderMd = src => {
+const inline = s => {
+const codes = [];
+let t = String(s).replace(/`([^`\n]+)`/g, (_, c) => {
+codes.push(`<code>${esc(c)}</code>`);
+return `\x00C${codes.length - 1}\x00`;
+});
+t = esc(t);
+t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) =>
+/^(?:https?:|mailto:|#)/i.test(url) ? `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>` : `${label} (${url})`
+);
+t = t.replace(/\*\*\*([^*]+)\*\*\*/g, "<strong><em>$1</em></strong>");
+t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+t = t.replace(/__([^_]+)__/g, "<strong>$1</strong>");
+t = t.replace(/~~([^~]+)~~/g, "<del>$1</del>");
+t = t.replace(/(^|[^\w*])\*([^\s*][^*]*?[^\s*]|[^\s*])\*(?!\*)/g, "$1<em>$2</em>");
+return t.replace(/\x00C(\d+)\x00/g, (_, i) => codes[+i]);
+};
+const splitRow = ln => ln.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim());
+const isSep = ln => /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(ln) && ln.includes("-");
+const isBlockStart = (ls, i) => {
+const ln = ls[i];
+if (!ln || !ln.trim()) return true;
+if (/^\s*(?:```|~~~)/.test(ln)) return true;
+if (/^\s*#{1,6}\s+/.test(ln)) return true;
+if (/^\s*(?:[-*_]\s*){3,}$/.test(ln)) return true;
+if (/^\s*>/.test(ln)) return true;
+if (/^\s*(?:[-*+]|\d+\.)\s+/.test(ln)) return true;
+if (ln.includes("|") && i + 1 < ls.length && isSep(ls[i + 1])) return true;
+return false;
+};
+const blocks = text => {
+const ls = String(text || "").replace(/\r\n?/g, "\n").split("\n"),
+out = [];
+let i = 0;
+while (i < ls.length) {
+const ln = ls[i];
+if (!ln.trim()) {
+i++;
+continue;
+}
+const fm = ln.match(/^\s*(```|~~~)(.*)$/);
+if (fm) {
+const fence = fm[1],
+buf = [];
+i++;
+while (i < ls.length && !new RegExp("^\\s*" + fence + "\\s*$").test(ls[i])) buf.push(ls[i++]);
+if (i < ls.length) i++;
+out.push(`<pre><code>${esc(buf.join("\n"))}</code></pre>`);
+continue;
+}
+const hm = ln.match(/^\s*(#{1,6})\s+(.+?)\s*#*\s*$/);
+if (hm) {
+const lv = hm[1].length;
+out.push(`<h${lv}>${inline(hm[2])}</h${lv}>`);
+i++;
+continue;
+}
+if (/^\s*(?:[-*_]\s*){3,}$/.test(ln)) {
+out.push("<hr>");
+i++;
+continue;
+}
+if (/^\s*>/.test(ln)) {
+const buf = [];
+while (i < ls.length && /^\s*>/.test(ls[i])) buf.push(ls[i++].replace(/^\s*>\s?/, ""));
+out.push(`<blockquote>${blocks(buf.join("\n"))}</blockquote>`);
+continue;
+}
+if (ln.includes("|") && i + 1 < ls.length && isSep(ls[i + 1])) {
+const head = splitRow(ln),
+aligns = splitRow(ls[i + 1]).map(c => (/^:-+:$/.test(c) ? "center" : /^-+:$/.test(c) ? "right" : "left"));
+i += 2;
+const rows = [];
+while (i < ls.length && ls[i].trim() && ls[i].includes("|")) rows.push(splitRow(ls[i++]));
+const ths = head.map((c, j) => `<th style="text-align:${aligns[j] || "left"}">${inline(c)}</th>`).join(""),
+trs = rows.map(r => `<tr>${head.map((_, j) => `<td style="text-align:${aligns[j] || "left"}">${inline(r[j] || "")}</td>`).join("")}</tr>`).join("");
+out.push(`<table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>`);
+continue;
+}
+if (/^\s*(?:[-*+]|\d+\.)\s+/.test(ln)) {
+const stack = [];
+let html = "";
+const closeTo = ind => {
+while (stack.length && stack[stack.length - 1].ind > ind) {
+html += `</li></${stack.pop().tag}>`;
+}
+};
+while (i < ls.length) {
+const lm = ls[i].match(/^(\s*)([-*+]|\d+\.)\s+(.*)$/);
+if (!lm) break;
+const ind = lm[1].replace(/\t/g, "  ").length,
+tag = /\d+\./.test(lm[2]) ? "ol" : "ul",
+body = lm[3].replace(/^\[ \]\s+/, "☐ ").replace(/^\[[xX]\]\s+/, "☑ ");
+if (!stack.length || ind > stack[stack.length - 1].ind) {
+stack.push({ ind, tag });
+html += `<${tag}><li>${inline(body)}`;
+} else {
+closeTo(ind);
+if (stack.length && stack[stack.length - 1].tag !== tag) {
+html += `</li></${stack.pop().tag}><${tag}><li>${inline(body)}`;
+stack.push({ ind, tag });
+} else {
+html += `</li><li>${inline(body)}`;
+}
+}
+i++;
+}
+while (stack.length) html += `</li></${stack.pop().tag}>`;
+out.push(html);
+continue;
+}
+const p = [ln];
+i++;
+while (i < ls.length && !isBlockStart(ls, i)) p.push(ls[i++]);
+out.push(`<p>${p.map(inline).join("<br>")}</p>`);
+}
+return out.join("\n");
+};
+return blocks(src);
+};
 const dark = th => {
 const m = /^#(..)(..)(..)$/.exec(th.bg0);
 return !!m && parseInt(m[1], 16) + parseInt(m[2], 16) + parseInt(m[3], 16) < 384;
@@ -6556,7 +6678,34 @@ const CSS = th => `
 .le-cd:hover canvas{border-color:${th.key}}.le-cd strong{display:block;margin-top:8px;font-size:16px}.le-cd span{font-size:14px;color:${th.word.mute}}
 .le-keep{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:16px clamp(18px,2.4vw,40px);margin-top:clamp(16px,2.2vh,24px);padding-top:clamp(14px,2vh,20px);border-top:2.5px solid ${th.ink}}
 .le-keep h3{font-size:15px;color:${th.word.key};margin-bottom:7px}.le-keep p{font-size:16.5px;line-height:1.6;margin-bottom:5px}
-.le-toast{position:absolute;z-index:3;left:50%;top:26px;transform:translateX(-50%);padding:10px 18px;border-radius:12px;background:${th.ink};color:${th.bg0};font-size:15px;font-weight:650;max-width:86vw;text-align:center}
+.le-md-mask{position:absolute;inset:0;z-index:4;display:grid;place-items:center;padding:clamp(12px,2.5vw,28px);background:${dark(th) ? "rgba(0,0,0,.62)" : "rgba(0,0,0,.38)"}}
+.le-md-dlg{width:min(840px,100%);max-height:min(86vh,900px);display:flex;flex-direction:column;border-radius:14px;background:${th.bg0};border:2px solid ${th.ink};box-shadow:0 18px 48px rgba(0,0,0,.34);overflow:hidden}
+.le-md-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1.5px solid ${th.ink}24;flex:none}
+.le-md-hd strong{font-size:16px;font-weight:750;letter-spacing:.01em}
+.le-md-acts{display:inline-flex;align-items:center;gap:8px;flex:none}
+.le-md-acts button{font-size:14px;font-weight:650;padding:5px 12px;border-radius:8px;border:1.5px solid ${th.ink}40;background:${th.ink}0a;color:${th.ink}}
+.le-md-acts button:hover{background:${th.ink}1a;border-color:${th.ink}88}
+.le-md-body{flex:1;overflow:auto;padding:clamp(16px,2.4vw,28px);font-size:15.5px;line-height:1.78;color:${th.ink};user-select:text;-webkit-user-select:text;word-break:break-word}
+.le-md-body>*:first-child{margin-top:0}.le-md-body>*:last-child{margin-bottom:0}
+.le-md-body h1,.le-md-body h2,.le-md-body h3,.le-md-body h4,.le-md-body h5,.le-md-body h6{margin:1.25em 0 .5em;line-height:1.35;font-weight:800}
+.le-md-body h1{font-size:1.5em;padding-bottom:.3em;border-bottom:1.5px solid ${th.ink}24}
+.le-md-body h2{font-size:1.28em;padding-bottom:.22em;border-bottom:1px solid ${th.ink}1c}
+.le-md-body h3{font-size:1.12em}
+.le-md-body p{margin:.72em 0}
+.le-md-body ul,.le-md-body ol{margin:.65em 0;padding-left:1.55em}
+.le-md-body li{margin:.28em 0}
+.le-md-body blockquote{margin:.85em 0;padding:.4em 0 .4em 14px;border-left:3px solid ${th.ink}55;color:${th.word.mute}}
+.le-md-body blockquote p{margin:.35em 0}
+.le-md-body hr{border:0;border-top:1.5px solid ${th.ink}24;margin:1.2em 0}
+.le-md-body code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;padding:.14em .4em;border-radius:5px;background:${th.ink}10}
+.le-md-body pre{margin:.85em 0;padding:12px 14px;border-radius:10px;background:${th.ink}0c;border:1px solid ${th.ink}1e;overflow:auto;line-height:1.55}
+.le-md-body pre code{padding:0;background:none;font-size:13.5px}
+.le-md-body table{width:100%;border-collapse:collapse;margin:.9em 0;font-size:.94em}
+.le-md-body th,.le-md-body td{padding:7px 11px;border:1px solid ${th.ink}26;text-align:left;vertical-align:top}
+.le-md-body th{background:${th.ink}0e;font-weight:750}
+.le-md-body a{color:${th.ink};text-decoration:underline;text-underline-offset:3px}
+.le-md-body del{opacity:.65}
+.le-toast{position:absolute;z-index:5;left:50%;top:26px;transform:translateX(-50%);padding:10px 18px;border-radius:12px;background:${th.ink};color:${th.bg0};font-size:15px;font-weight:650;max-width:86vw;text-align:center}
 .le [hidden]{display:none!important}
 @media (max-width:1100px){.le-ask{gap:8px 10px;padding:0 10px}.le-ask button{padding:.3em .85em .34em}}
 @media (max-aspect-ratio:1/1){.le-ov-view{height:clamp(280px,46vh,520px)}}
@@ -6673,11 +6822,12 @@ row = el("le-row"),
 tip = el("le-tip"),
 veil = el("le-veil", "button"),
 over = el("le-over"),
+mdMask = el("le-md-mask"),
 toast = el("le-toast");
 (opt.mount || document.body).appendChild(root);
-root.append(cv, asks, ask, sub, ui, tip, veil, over, toast);
+root.append(cv, asks, ask, sub, ui, tip, veil, over, mdMask, toast);
 ui.append(tr, row);
-ask.hidden = tip.hidden = over.hidden = toast.hidden = true;
+ask.hidden = tip.hidden = over.hidden = mdMask.hidden = toast.hidden = true;
 if (!opt.mount) document.body.style.margin = "0";
 row.innerHTML = `<button class="le-pp" aria-label="播放或暂停">▶</button><span class="le-tm"></span><span class="le-ch"></span><button class="le-sd hide-s"></button><button class="le-sp" title="语速">1x</button><button class="le-dn"></button><button class="le-ov" title="总览 (O)">总览</button><button class="le-ai hide-s" title="复制这一刻的上下文 (C)">问 AI</button>`;
 const $ = s => root.querySelector(s),
@@ -7199,8 +7349,42 @@ if (next === ovIdx && ovRef) return;
 ovIdx = next;
 drawOver();
 }
+function showSource(open) {
+if (!open) {
+mdMask.hidden = true;
+return;
+}
+const raw = String(film.source || "").trim();
+if (!raw) return;
+mdMask.innerHTML = "";
+const dlg = el("le-md-dlg"),
+hd = el("le-md-hd", "div", `<strong>原始资料</strong><span class="le-md-acts"><button class="le-md-cp">复制原文</button><button class="le-md-x">关闭</button></span>`),
+body = el("le-md-body", "div", renderMd(raw));
+hd.querySelector(".le-md-x").onclick = () => showSource(false);
+hd.querySelector(".le-md-cp").onclick = async () => {
+try {
+await navigator.clipboard.writeText(raw);
+} catch (e) {
+const a = document.createElement("textarea");
+a.value = raw;
+root.append(a);
+a.select();
+document.execCommand("copy");
+a.remove();
+}
+say("原始资料已复制");
+};
+dlg.append(hd, body);
+mdMask.append(dlg);
+mdMask.onclick = e => {
+if (e.target === mdMask) showSource(false);
+};
+mdMask.hidden = false;
+body.scrollTop = 0;
+}
 function overview(open, idx) {
 if (!open) {
+showSource(false);
 over.hidden = true;
 return;
 }
@@ -7214,7 +7398,9 @@ idx != null
 : film.now(t).scene.i;
 over.innerHTML = "";
 const wrap = el("le-ov-in");
-const hd = el("", "h2", `<span>${esc(film.one || film.title)}</span><i><button class="le-dn"></button><button class="le-bk">回到画面</button></i>`);
+const hasSrc = !!String(film.source || "").trim();
+const hd = el("", "h2", `<span>${esc(film.one || film.title)}</span><i>${hasSrc ? '<button class="le-src">原始资料</button>' : ""}<button class="le-dn"></button><button class="le-bk">回到画面</button></i>`);
+if (hasSrc) hd.querySelector(".le-src").onclick = () => showSource(true);
 hd.querySelector(".le-bk").onclick = () => overview(false);
 wrap.append(hd);
 const st = el(n <= 1 ? "le-ov-stage one" : "le-ov-stage"),
@@ -7412,6 +7598,13 @@ if (!drag) tip.hidden = true;
 addEventListener("keydown", e => {
 const k = e.key.toLowerCase();
 if (e.metaKey || e.ctrlKey || e.altKey) return;
+if (!mdMask.hidden) {
+if (k === "escape") {
+e.preventDefault();
+showSource(false);
+} else if (k === "n" || k === "t") flip();
+return;
+}
 if (!over.hidden) {
 if (k === "arrowleft") {
 e.preventDefault();

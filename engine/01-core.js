@@ -526,6 +526,7 @@
       title: src.title || "未命名",
       one: src.one || "",
       recap: src.recap || null,
+      source: typeof src.source === "string" ? src.source : "",
       issues,
       scenes: [],
       beats: [],

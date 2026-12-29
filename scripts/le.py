@@ -6,7 +6,8 @@
 """Live Explainer v2 命令行。不需要 ffmpeg；配音的拼接、对时都在浏览器引擎里做。
 
   uv run scripts/le.py check  课.lesson.json                  只体检，不配音不出文件；AI 改完剧本先跑它
-  uv run scripts/le.py build  课.lesson.json [-o 课.html] [--voice edge:zh-CN-YunyangNeural] [--rate -8%] [--silent] [--open]
+  uv run scripts/le.py build  课.lesson.json [-s 原文.md] [-o 课.html] [--voice edge:zh-CN-YunyangNeural] [--rate -8%] [--silent] [--open]
+                              不传 -o 时默认归档到 ~/Documents/live-explainer/YYYY-MM-DD_标题.html（可用 LE_OUT_DIR 覆盖），并备份剧本与原文到 _src/
   uv run scripts/le.py sheet  课.lesson.json [-o 课.png]      每句一格的总览图，一眼审完整课（要本机有 Chrome 系浏览器）
   uv run scripts/le.py thin   课.lesson.json [-o 课.web.html]  网页端用的薄壳：引擎从 CDN 取，只含剧本
   uv run scripts/le.py bundle                                  把 engine/ 合成 dist/live-explainer.js，把说明书和参考卡合成 dist/SKILL-all.md
@@ -19,12 +20,47 @@
 最后一行标准输出永远是一段 JSON：{"ok":…, "out":…, "seconds":…, "issues":[…]}，供别的程序读。"""
 from __future__ import annotations
 import argparse, asyncio, base64, glob, hashlib, json, math, os, re, shlex, shutil, subprocess, sys, tempfile, zipfile
+from datetime import date
 from html import unescape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = Path(os.environ.get("LE_CACHE") or Path.home() / ".cache" / "live-explainer" / "v2")
+OUT_DIR = Path(os.environ.get("LE_OUT_DIR") or Path.home() / "Documents" / "live-explainer").expanduser()
 log = lambda *a: print(*a, file=sys.stderr, flush=True)
+
+
+def slug_title(lesson: dict, fallback: str) -> str:
+    raw = str(lesson.get("title") or fallback or "讲解").strip()
+    raw = re.sub(r"^\d{4}-\d{2}-\d{2}[_\-\s]+", "", raw)
+    raw = re.sub(r'[\\/:*?"<>|？?！!。]+', "", raw)
+    raw = re.sub(r"[,，、；;:\s]+", "-", raw).strip("-_ .")
+    return raw[:60].rstrip("-_ .") or "讲解"
+
+
+def archive_out(lesson: dict, lesson_path: Path, ext: str = ".html") -> Path:
+    day = date.today().isoformat()
+    fallback = re.sub(r"(\.lesson)?\.json$", "", lesson_path.name)
+    stem = f"{day}_{slug_title(lesson, fallback)}"
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    cand = OUT_DIR / f"{stem}{ext}"
+    n = 2
+    while cand.exists():
+        cand = OUT_DIR / f"{stem}-{n}{ext}"
+        n += 1
+    return cand
+
+
+def archive_sources(out: Path, lesson_path: Path, lesson: dict) -> Path:
+    src_dir = out.parent / "_src"
+    src_dir.mkdir(parents=True, exist_ok=True)
+    dst_json = src_dir / f"{out.stem}.lesson.json"
+    if lesson_path.resolve() != dst_json.resolve():
+        shutil.copy2(lesson_path, dst_json)
+    raw = lesson.get("source")
+    if isinstance(raw, str) and raw.strip():
+        (src_dir / f"{out.stem}.source.md").write_text(raw, encoding="utf-8")
+    return src_dir
 
 
 # ---------- 剧本 ----------
@@ -236,6 +272,7 @@ def main():
     a.add_argument("cmd", choices=["check", "build", "sheet", "thin", "bundle", "skill"])
     a.add_argument("lesson", nargs="?", type=Path)
     a.add_argument("-o", "--out", type=Path)
+    a.add_argument("-s", "--source", type=Path, help="原始输入文字文件（Markdown/纯文本），注入总览页“原始资料”按钮")
     a.add_argument("--voice")
     a.add_argument("--rate")
     a.add_argument("--silent", action="store_true")
@@ -252,6 +289,12 @@ def main():
         a.error("要给一份剧本")
     lesson = load(o.lesson)
     base = o.lesson.with_name(re.sub(r"(\.lesson)?\.json$", "", o.lesson.name))
+    if o.source:
+        lesson["source"] = o.source.read_text(encoding="utf-8")
+    elif not (isinstance(lesson.get("source"), str) and lesson["source"].strip()):
+        auto_src = base.with_name(base.name + ".source.md")
+        if auto_src.exists():
+            lesson["source"] = auto_src.read_text(encoding="utf-8")
     if o.cmd == "thin":
         out = o.out or base.with_name(base.name + ".web.html")
         t = (ROOT / "templates" / "web.html").read_text(encoding="utf-8")
@@ -289,8 +332,12 @@ def main():
             real = re.search(r'data-sheet="(\d+)"', headless(p, "#sheet", f"--window-size=1600,{tall}", "--dump-dom"))  # 先问一声实际多高，免得底下留白或者截掉
             headless(p, "#sheet", f"--window-size=1600,{real[1] if real else tall}", f"--screenshot={out.resolve()}")
     else:
-        out = o.out or base.with_name(base.name + ".html")
-        out.parent.mkdir(parents=True, exist_ok=True)
+        if o.out:
+            out = o.out
+            out.parent.mkdir(parents=True, exist_ok=True)
+        else:
+            out = archive_out(lesson, o.lesson)
+            archive_sources(out, o.lesson, lesson)
         out.write_text(html(lesson, pack), encoding="utf-8")
         if o.open:
             subprocess.run(["open" if sys.platform == "darwin" else "xdg-open", str(out)], check=False)
