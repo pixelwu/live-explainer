@@ -4,7 +4,7 @@
 (function (G) {
   "use strict";
   const LE = G.LE,
-    { clamp, step } = LE;
+    { clamp, lerp, ease, step } = LE;
   const mmss = s => {
     s = Math.max(0, Math.floor(s));
     return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
@@ -22,7 +22,7 @@
 .le{position:fixed;inset:0;overflow:hidden;background:${th.bg1};color:${th.ink};font-family:${LE.font};user-select:none;-webkit-user-select:none}
 .le button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .le button:focus-visible,.le [tabindex]:focus-visible{outline:3px solid ${th.key};outline-offset:3px;border-radius:8px}
-.le-cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.le-cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
 .le-asks{position:absolute;left:clamp(14px,2.5vw,40px);right:clamp(14px,2.5vw,40px);top:0;height:var(--band);display:flex;align-items:center;gap:.6em;font-size:clamp(14px,1.45vw,21px);font-weight:700;white-space:nowrap;opacity:0;pointer-events:none}
 .le-asks i{font-style:normal;font-size:.86em;padding:.14em .62em .18em;border-radius:7px;background:${th.soft.ink};color:${th.word.mute};flex:none}
 .le-asks span{overflow:hidden;text-overflow:ellipsis}
@@ -40,6 +40,9 @@
 .le-row button{height:34px;padding:0 10px;border-radius:9px;font-weight:650;white-space:nowrap}
 .le-row button:hover{background:${th.ink}14}
 .le-pp{width:40px;font-size:19px;padding:0!important}
+.le-th{width:34px;font-size:16px;padding:0!important;display:inline-grid;place-items:center}
+.le-over h2 .le-ov-acts{display:inline-flex;align-items:center;gap:8px;flex:none}
+.le-over h2 .le-ov-th{width:36px;height:36px;padding:0;display:inline-grid;place-items:center;font-size:16px;border-color:${th.ink}40}
 .le-ch{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.75;flex:1;min-width:0}
 .le.quiet .le-row{opacity:0;pointer-events:none}.le.quiet{cursor:none}
 .le-tip{position:absolute;bottom:64px;transform:translateX(-50%);padding:6px 6px 7px;border-radius:12px;background:${th.card};border:2px solid ${th.ink};text-align:center;font-size:13px;font-weight:650;pointer-events:none;box-shadow:3px 5px 0 ${th.shade}}
@@ -156,7 +159,17 @@
 
   LE.play = async function (lesson, opt = {}) {
     LE.useCanvasMeasure();
-    const themeName = opt.theme || lesson.theme || "paper",
+    const STORE_THEME = "le:theme",
+      savedTheme = (() => {
+        try {
+          const v = localStorage.getItem(STORE_THEME);
+          return v === "paper" || v === "night" ? v : null;
+        } catch (e) {
+          return null;
+        }
+      })(),
+      resolveTheme = name =>
+        (typeof name === "object" ? Object.assign({}, LE.themes.paper, name) : LE.themes[name]) || LE.themes.night,
       hash = location.hash,
       has = k => new RegExp("[#&]" + k + "\\b").test(hash),
       num = k => {
@@ -172,10 +185,12 @@
     let map = null,
       film = LE.compile(lesson, null, { tall: upright() }),
       clock = null,
-      voice = null;
-    const th =
-      (typeof themeName === "object" ? Object.assign({}, LE.themes.paper, themeName) : LE.themes[themeName]) ||
-      LE.themes.paper;
+      voice = null,
+      curTheme =
+        typeof opt.theme === "object"
+          ? opt.theme
+          : opt.theme || savedTheme || (lesson.theme === "night" || lesson.theme === "paper" ? lesson.theme : "night"),
+      th = resolveTheme(curTheme);
     document.title = film.title;
     const st = document.createElement("style");
     st.textContent = CSS(th);
@@ -197,10 +212,39 @@
     ui.append(tr, row);
     ask.hidden = tip.hidden = over.hidden = toast.hidden = true;
     if (!opt.mount) document.body.style.margin = "0";
-    row.innerHTML = `<button class="le-pp" aria-label="播放或暂停">▶</button><span class="le-tm"></span><span class="le-ch"></span><button class="le-sd hide-s"></button><button class="le-sp" title="语速">1x</button><button class="le-ov" title="总览 (O)">总览</button><button class="le-ai hide-s" title="复制这一刻的上下文 (C)">问 AI</button>`;
+    row.innerHTML = `<button class="le-pp" aria-label="播放或暂停">▶</button><span class="le-tm"></span><span class="le-ch"></span><button class="le-sd hide-s"></button><button class="le-sp" title="语速">1x</button><button class="le-th" title="切换日间或夜间模式 (T)"></button><button class="le-ov" title="总览 (O)">总览</button><button class="le-ai hide-s" title="复制这一刻的上下文 (C)">问 AI</button>`;
     const $ = s => root.querySelector(s),
       stage = new LE.Stage(cv, th),
       mini = new LE.Stage(document.createElement("canvas"), th);
+    const syncThemeBtn = () => {
+      const dark = curTheme !== "paper",
+        icon = dark ? "☀" : "☾",
+        label = dark ? "切换日间模式 (T)" : "切换夜间模式 (T)";
+      for (const b of [$(`.le-th`), over.querySelector(".le-ov-th")]) {
+        if (!b) continue;
+        b.textContent = icon;
+        b.title = label;
+        b.setAttribute("aria-label", label);
+      }
+    };
+    const setTheme = name => {
+      curTheme = name === "paper" ? "paper" : "night";
+      th = resolveTheme(curTheme);
+      try {
+        localStorage.setItem(STORE_THEME, curTheme);
+      } catch (e) {}
+      st.textContent = CSS(th);
+      stage.th = stage.pen.th = th;
+      stage.sp.clear();
+      mini.th = mini.pen.th = th;
+      mini.sp.clear();
+      lastSub = "";
+      ask._b = null;
+      syncThemeBtn();
+      draw();
+      if (!over.hidden) drawOver();
+    };
+    syncThemeBtn();
     stage.calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
     tip.append(mini.cv, el("", "span"));
     let t = 0,
@@ -212,6 +256,8 @@
       segs = [],
       picks = new Map(),
       tamper = null,
+      twist = null, // 手正抓着的旋钮
+      spin = null, // 点了旋钮的另一项，画面正变过去
       ended = false;
     const say = (m, ms = 2600) => {
       toast.textContent = m;
@@ -380,7 +426,7 @@
       const sk = o.sk,
         was = film.hand && film.hand.sk === sk ? film.hand : null,
         gone = was ? was.gone : new Set([...sk.N, ...sk.W].filter(x => x.tr.gone && x.tr.gone.at(t) > 0.5).map(x => x.id));
-      film.hand = { sk, id: o.id, rel: LE.sketch.kin(sk, o.id), gone, dead: LE.sketch.fall(sk, gone, t), u: was ? was.u : 0, to: 1 };
+      film.hand = { sk, id: o.id, rel: LE.sketch.kin(sk, o.id, t), gone, dead: LE.sketch.fall(sk, gone, t), u: was ? was.u : 0, to: 1 };
       board();
       return true;
     }
@@ -416,6 +462,12 @@
       });
     }
     const letGo = () => {
+      spin = null;
+      if (tamper && tamper.free) {
+        restore();
+        ask.hidden = true;
+        lastSub = "";
+      }
       if (!film.hand) return;
       film.hand = null;
       ask.hidden = true;
@@ -435,19 +487,64 @@
         /* 看的是旋钮要去哪，不是走到哪了：连着点两下，就是拧过去再拧回来 */
         r = o.part.poke && o.part.poke(o, key, Math.max(t, Math.min(t + 0.4, b.t2 - 0.01)));
       if (!r) return false;
-      if (!tamper) tamper = { a: b.t1, b: b.t2, o, was: new Map() };
+      if (!tamper) tamper = { a: b.t1, b: b.t2, was: new Map(), sims: new Set() };
       tamper.last = performance.now();
-      const k = o.tr[r.prop];
-      if (!tamper.was.has(r.prop)) tamper.was.set(r.prop, k.k.slice());
-      k.k = k.k.filter(s => s.a <= t);
-      on ? k.put(t, 0.35, r.to) : k.put(t - 0.002, 0, r.to); // 暂停着也能试，点了当场就变
-      if (o.part.prepare) o.sim = o.part.prepare(o, film);
+      force(o, r.prop, r.to, on ? 0.35 : 0); // 暂停着也能试，点了当场就变
+      LE.prepare(film, tamper.sims);
       return true;
     }
+    /* 从此刻起，这个旋钮听看的人的；原来的样子先记着，讲下去时放回去 */
+    function force(o, prop, to, dur) {
+      const k = o.tr[prop];
+      if (!tamper.was.has(k)) tamper.was.set(k, k.k.slice());
+      k.k = tamper.was.get(k).filter(s => s.a <= t);
+      dur ? k.put(t, dur, to) : k.put(t - 0.002, 0, to);
+      tamper.sims.add(o);
+    }
     function restore() {
-      for (const [p, k] of tamper.was) tamper.o.tr[p].k = k;
-      if (tamper.o.part.prepare) tamper.o.sim = tamper.o.part.prepare(tamper.o, film);
+      for (const [k, old] of tamper.was) k.k = old;
+      LE.prepare(film, tamper.sims);
       tamper = null;
+    }
+    /* —— 图上的旋钮：随时能伸手拖。讲到一半去拖，就先停住等你 —— */
+    const local = (o, x, y) => {
+      const V = stage.v,
+        p = o.pos.at(t),
+        k = o.k * o.tr.scale.at(t);
+      return [(V.x + (x - V.cx) / V.s - p[0]) / k, (V.y + (y - V.cy) / V.s - p[1]) / k];
+    };
+    function knobAt(x, y) {
+      if (!stage.v || !over.hidden || !veil.hidden) return null;
+      const pl = film.now(t).scene.place;
+      for (const o of film.order) {
+        if (!o.part.grab || o.scene.place !== pl || o.tr.appear.at(t) < 0.5) continue;
+        const v = o.part.grab(o, ...local(o, x, y), false);
+        if (v != null) return { o, v };
+      }
+      return null;
+    }
+    function turn(o, v) {
+      const { beat: b } = film.now(t),
+        trying = b.src.try && t >= b.t1 && t < b.t2;
+      if (film.hand) letGo();
+      if (!trying && on) pause();
+      if (!tamper) {
+        tamper = trying ? { a: b.t1, b: b.t2, was: new Map(), sims: new Set() } : { a: t, b: t, free: true, was: new Map(), sims: new Set() };
+        if (tamper.free) {
+          ask._b = null;
+          ask.hidden = false;
+          ask.classList.remove("side");
+          ask.innerHTML = "<em>拧着看，别处会跟着变</em>";
+          const k = document.createElement("button");
+          k.textContent = "放回去，继续讲";
+          k.onclick = play;
+          ask.append(k);
+        }
+      }
+      tamper.last = performance.now();
+      for (const [q, prop, to] of LE.twist(o, v)) force(q, prop, to, 0);
+      LE.prepare(film, tamper.sims);
+      draw();
     }
 
     const mark = () => {
@@ -542,6 +639,11 @@
 
     function loop() {
       requestAnimationFrame(loop);
+      if (spin) {
+        const u = clamp((performance.now() - spin.at) / 650);
+        turn(spin.o, lerp(spin.from, spin.to, ease.io(u)));
+        if (u >= 1) spin = null;
+      }
       const H = film.hand;
       if (H && H.u < 1) {
         H.u = Math.min(1, H.u + 0.09);
@@ -636,8 +738,9 @@
             : film.now(t).scene.i;
       over.innerHTML = "";
       const wrap = el("le-ov-in");
-      const hd = el("", "h2", `<span>${esc(film.one || film.title)}</span><button>回到画面</button>`);
-      hd.querySelector("button").onclick = () => overview(false);
+      const hd = el("", "h2", `<span>${esc(film.one || film.title)}</span><span class="le-ov-acts"><button class="le-ov-th"></button><button class="le-ov-back">回到画面</button></span>`);
+      hd.querySelector(".le-ov-th").onclick = () => setTheme(curTheme === "paper" ? "night" : "paper");
+      hd.querySelector(".le-ov-back").onclick = () => overview(false);
       wrap.append(hd);
 
       const st = el(n <= 1 ? "le-ov-stage one" : "le-ov-stage"),
@@ -704,6 +807,7 @@
       ovRef = { view, cv: k, prev, next, tabs, cap, playBtn };
       over.hidden = false;
       over.scrollTop = 0;
+      syncThemeBtn();
       drawOver();
     }
     async function copy() {
@@ -735,6 +839,7 @@
     /* —— 手 —— */
     veil.onclick = () => play();
     $(".le-pp").onclick = () => (on ? pause() : play());
+    $(".le-th").onclick = () => setTheme(curTheme === "paper" ? "night" : "paper");
     $(".le-ov").onclick = () => overview(over.hidden);
     $(".le-ai").onclick = copy;
     $(".le-sp").onclick = () => {
@@ -750,7 +855,23 @@
       await tune();
       if (w) play();
     };
+    cv.addEventListener("pointerdown", e => {
+      const K = knobAt(e.clientX, e.clientY);
+      cv._mine = !!K;
+      if (!K) return;
+      cv.setPointerCapture(e.pointerId);
+      if (K.o.g.pills) spin = { o: K.o, from: K.o.tr.v.at(t), to: K.v, at: performance.now() };
+      else {
+        twist = K.o;
+        turn(K.o, K.v);
+      }
+    });
+    cv.addEventListener("pointermove", e => {
+      if (twist) turn(twist, twist.part.grab(twist, ...local(twist, e.clientX, e.clientY), true));
+    });
+    for (const n of ["pointerup", "pointercancel"]) cv.addEventListener(n, () => (twist = null));
     cv.onclick = e => {
+      if (cv._mine) return void (cv._mine = false); // 刚拧完旋钮，不算点播放
       if (poke(e.clientX, e.clientY)) return draw();
       if (touch(e.clientX, e.clientY)) return;
       if (film.hand) {
@@ -758,15 +879,19 @@
         return draw();
       }
       on ? pause() : play();
-      if (!on && film.now(t).scene.sk && !touch.told) {
+      if (!on && !touch.told) {
+        const { scene: s } = film.now(t),
+          knobs = film.order.some(o => o.part.grab && o.scene.place === s.place),
+          wires = s.sk && s.sk.W.length;
+        if (!knobs && !wires) return;
         touch.told = true;
-        say("停住了。点一样东西，看它从哪来、通向哪");
+        say(knobs ? "停住了。图上的旋钮可以自己拖" : "停住了。点一样东西，看它从哪来、通向哪");
       }
     };
     root.addEventListener("pointermove", e => {
       wake();
       const knob = ask._b && ask._b.tryId && stage.hit(film, e.clientX, e.clientY, t, ask._b.tryId);
-      cv.style.cursor = knob || (over.hidden && under(e.clientX, e.clientY)) ? "pointer" : "";
+      cv.style.cursor = twist ? "grabbing" : knobAt(e.clientX, e.clientY) ? "grab" : knob || (over.hidden && under(e.clientX, e.clientY)) ? "pointer" : "";
     });
     const at = e => {
       const r = tr.getBoundingClientRect();
@@ -815,6 +940,12 @@
     addEventListener("keydown", e => {
       const k = e.key.toLowerCase();
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (k === "t") {
+        e.preventDefault();
+        setTheme(curTheme === "paper" ? "night" : "paper");
+        wake();
+        return;
+      }
       if (!over.hidden) {
         if (k === "arrowleft") {
           e.preventDefault();
@@ -878,6 +1009,10 @@
       report: () => LE.report(film),
       overview,
       stage,
+      setTheme,
+      get theme() {
+        return curTheme;
+      },
     });
     layTrack();
     G.__LE__ = api();

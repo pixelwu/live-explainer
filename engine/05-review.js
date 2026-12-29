@@ -7,7 +7,7 @@
   const PLAIN = new Set(["text", "thing", "link", "node", "wire", "frame", "token"]),
     ALIKE = new Set(["flow", "tank", "scale", "lanes", "dots"]), // 拿一种东西代表另一种东西的，要说清谁代表谁
     LONE = new Set(["flow", "tank", "scale"]); // 只演得了一处，单独摆着就看不见全局
-  const MOVES = new Set(["run", "cut", "up", "down", "write", "set", "show", "morph"]); // 画面上真有东西变了的动作
+  const MOVES = new Set(["run", "open", "shut", "cut", "up", "down", "write", "set", "show", "morph"]); // 画面上真有东西变了的动作
 
   /* 镜头换过几次台子，每张台子待了多久 */
   LE.camera = function (film) {
@@ -65,7 +65,8 @@
           few = L => L.slice(0, 5).map(name).join("、") + (L.length > 5 ? ` 等 ${L.length} 样` : "");
         if (N.length > 14) note("warn", at, `一张图上有 ${N.length} 样东西，看不过来：合成几块，细的另开一张（enter: "in 某一块"）`);
         else if (sk.font < 23) note("warn", at, `东西太多，名字被挤得只有 ${sk.font.toFixed(0)} 号：名字写短些，或者分成两张`);
-        if (N.length > 2 && !W.length && !sk.F.length) note("error", at, `${N.length} 样东西之间一条线都没有：它们是什么关系？写进 lines`);
+        const plain = N.filter(n => n.is === "node");
+        if (plain.length > 2 && !W.length && !sk.F.length) note("error", at, `${plain.length} 样东西之间一条线都没有：它们是什么关系？写进 lines`);
         else if (W.length > 2 && !W.some(w => w.spec.t || w.tr.word.k.length > 1)) note("warn", at, "线上一个字都没有：光看箭头，不知道是给钱、是发货还是先后");
         const lone = N.filter(n => n.is === "node" && !W.some(w => [w.spec.from, w.spec.to].includes(n.id)) && !sk.F.some(f => f.spec.all.includes(n.id)));
         if (W.length && lone.length) note("warn", at, `${few(lone)}没和谁连着：说清它跟别的什么关系，或者拿掉`);
@@ -76,6 +77,8 @@
         }
         const long = N.filter(n => n.is === "node" && String(n.spec.t || "").replace(/\s/g, "").length > 12);
         if (long.length) note("warn", at, `名字太长：${few(long)}。图上写短名，细的用 note 补在下面`);
+        const stuck = W.filter(w => w.spec.halt && w.tr.pass.k.length < 2);
+        if (stuck.length) note("info", at, `${stuck.map(w => w.id).join("、")} 被“${sk.F.find(f => f.id === s.names.get(stuck[0].spec.halt)).spec.t}”的墙挡住了，没开门。本来就该挡住的不用管；要能过去，写进 doors，或者讲到时用 open`);
         const wordy = W.filter(w => String(w.spec.t || "").length > 9);
         if (wordy.length) note("warn", at, `线上的字太长：“${wordy[0].spec.t}”。留动词，别的交给嘴说`);
       }
@@ -102,6 +105,8 @@
       if (o.is === "text" && String(o.spec.t || "").length > 18) note("warn", at, `台上的字“${o.spec.t.slice(0, 10)}…”太长，留给嘴说`);
       if (ALIKE.has(o.is) && !o.spec.means)
         note("error", at, `${o.id} 用了 ${o.is}，没写 means：画面上的小人、门、水各代表什么？说不出来，就别用它，直接画成线稿`);
+      if (o.part.check) o.part.check(o, (lv, m) => note(lv, at, `${o.id}：${m}`), film);
+      if (o.part.glow) LE.glow.check(o, (lv, m) => note(lv, at, `${o.id}：${m}`), film);
       if (LONE.has(o.is) && !o.sk)
         note("warn", at, `${o.id} 这台 ${o.is} 单独摆着，看不出它在整件事里管哪一块：放进线稿的一个节点里（nodes 里写 "is": "${o.is}"），左右连上线`);
     }

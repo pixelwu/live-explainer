@@ -1599,7 +1599,16 @@
         min: Math.min,
         max: Math.max,
         pow: Math.pow,
-      };
+        acos: x => Math.acos(clamp(x, -1, 1)),
+        asin: x => Math.asin(clamp(x, -1, 1)),
+        atan: Math.atan,
+        tan: Math.tan,
+        tanh: Math.tanh,
+        round: Math.round,
+        floor: Math.floor,
+        sign: Math.sign,
+      },
+      NUM = { pi: Math.PI, e: Math.E };
     const sum = () => {
         let a = mul();
         while (s[i] === "+" || s[i] === "-") {
@@ -1663,7 +1672,7 @@
         i++;
         return e => F[w[0]](...g.map(f => f(e)));
       }
-      return e => (w[0] in e ? e[w[0]] : NaN);
+      return e => (w[0] in e ? e[w[0]] : w[0] in NUM ? NUM[w[0]] : NaN);
     };
     return sum();
   };
